@@ -1,0 +1,37 @@
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+
+# Xcode build output
+build/
+DerivedData/
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager local state (if dependencies are added later)
+.build/
+.swiftpm/
+
+# Local source material: extracted Apple system/app bundles are for research only.
+# The derived assets actually used by the app live in MondaineOC/Assets.xcassets.
+iOS6 resources@3x/
+
+# Local development captures (curated project previews remain tracked separately)
+Screenshot *.png
+/2026_*.PNG
+
+# Local Markdown notes and reports; keep repository readmes publishable
+*.md
+!README.md
+
+# Editor/temporary files
+*.swp
+*.swo
+*~
