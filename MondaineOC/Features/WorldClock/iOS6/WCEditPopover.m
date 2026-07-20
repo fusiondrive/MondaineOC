@@ -5,6 +5,7 @@
 
 #import "WCEditPopover.h"
 #import "WCiOS6Kit.h"
+#import "WCMotion.h"
 #import "WCCity.h"
 #import "WCCityStore.h"
 #import "WCWeatherService.h"
@@ -36,9 +37,10 @@
                                (NSHeight(self.bounds) - visualSide) * 0.5,
                                visualSide, visualSide);
 }
-- (void)mouseDown:(NSEvent *)e { self.alphaValue = 0.55; }
+- (void)mouseDown:(NSEvent *)e { self.alphaValue = 0.55; [WCMotion pressDown:self]; }
 - (void)mouseUp:(NSEvent *)e {
     self.alphaValue = 1.0;
+    [WCMotion pressUp:self];
     if (NSPointInRect([self convertPoint:e.locationInWindow fromView:nil], self.bounds) && self.target && self.action)
         [NSApp sendAction:self.action to:self.target from:self];
 }
@@ -153,6 +155,11 @@
     [self buildFooter];
     [self reloadCities];
     [self positionBelowAnchorInWindow];
+
+    // 从 Edit 按钮下方“成形”：缩放 + 透明度一起（reduce motion 时退化为淡入）。
+    [WCMotion materializeIn:self.panel];
+    self.overlay.alphaValue = 0.0;
+    self.overlay.animator.alphaValue = 1.0;
 }
 
 - (void)buildFooter {
@@ -224,9 +231,13 @@
 }
 
 - (void)dismiss {
-    [self.overlay removeFromSuperview];
-    [self.panel removeFromSuperview];
-    self.overlay = nil; self.panel = nil;
+    NSView *panel = self.panel, *overlay = self.overlay;
+    self.overlay = nil; self.panel = nil; self.glassPanel = nil;
+    // 收回：缩放 + 透明度回收，完成后再移除（保持进出同一路径）。
+    [WCMotion materializeOut:panel completion:^{ [panel removeFromSuperview]; }];
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.16; overlay.animator.alphaValue = 0.0;
+    } completionHandler:^{ [overlay removeFromSuperview]; }];
 }
 
 @end

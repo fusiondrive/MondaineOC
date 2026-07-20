@@ -4,6 +4,7 @@
 //
 
 #import "WCiOS6Kit.h"
+#import "WCMotion.h"
 #import <QuartzCore/QuartzCore.h>
 
 #pragma mark - 工具
@@ -136,6 +137,7 @@ static CGRect WCContentsCenter(NSImage *image, NSEdgeInsets ins) {
 
 - (void)mouseDown:(NSEvent *)event {
     self.pressed = YES;
+    [WCMotion pressDown:self];                  // 按下即响应：缩放微反馈
     if (self.glass) [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
         ctx.duration = 0.12;
         self.glass.animator.tintColor = [[NSColor controlAccentColor] colorWithAlphaComponent:0.22];
@@ -145,6 +147,7 @@ static CGRect WCContentsCenter(NSImage *image, NSEdgeInsets ins) {
 - (void)mouseUp:(NSEvent *)event {
     BOOL inside = NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds);
     self.pressed = NO;
+    [WCMotion pressUp:self];                     // 弹簧回弹
     if (self.glass) [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
         ctx.duration = 0.2; self.glass.animator.tintColor = nil;
     }];
@@ -265,7 +268,16 @@ static CGRect WCContentsCenter(NSImage *image, NSEdgeInsets ins) {
 - (BOOL)isFlipped { return YES; }
 
 - (void)setNumberOfPages:(NSInteger)n { _numberOfPages = n; [self rebuild]; }
-- (void)setCurrentPage:(NSInteger)c { _currentPage = c; [self rebuild]; }
+- (void)setCurrentPage:(NSInteger)c {
+    BOOL changed = (_currentPage != c);
+    _currentPage = c;
+    [self rebuild];
+    // 翻页时当前圆点弹一下（页面切换本身带轻微动量 → 允许小过冲）。
+    if (changed && c >= 0 && c < (NSInteger)_dots.count) {
+        [self layoutSubtreeIfNeeded];
+        [WCMotion popLayer:_dots[c]];
+    }
+}
 
 - (void)rebuild {
     for (CALayer *l in _dots) [l removeFromSuperlayer];

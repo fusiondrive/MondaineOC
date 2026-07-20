@@ -9,6 +9,7 @@
 
 #import "WCFullScreenClockController.h"
 #import "WCiOS6Kit.h"
+#import "WCMotion.h"
 #import "ClockView.h"
 #import "WCCity.h"
 #import <QuartzCore/QuartzCore.h>
@@ -78,12 +79,14 @@
     return CGSizeMake(ceil(ts.width) + 44.0, 34.0);
 }
 - (void)mouseDown:(NSEvent *)e {
+    [WCMotion pressDown:self];
     if (self.glass) [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
         ctx.duration = 0.12; self.glass.animator.tintColor = [[NSColor controlAccentColor] colorWithAlphaComponent:0.22];
     }];
     else self.bg.alphaValue = 0.7;
 }
 - (void)mouseUp:(NSEvent *)e {
+    [WCMotion pressUp:self];
     if (self.glass) [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
         ctx.duration = 0.2; self.glass.animator.tintColor = nil;
     }];

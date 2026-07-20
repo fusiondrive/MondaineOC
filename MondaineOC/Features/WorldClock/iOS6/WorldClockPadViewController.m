@@ -11,6 +11,7 @@
 #import "WorldClockPadViewController.h"
 #import "WCWorldClockMetrics.h"
 #import "WCiOS6Kit.h"
+#import "WCMotion.h"
 #import "WCClockStripView.h"
 #import "WCMapView.h"
 #import "WCFullScreenClockController.h"
@@ -177,10 +178,15 @@
     __weak typeof(self) weakSelf = self;
     fs.onBack = ^{
         NSWindow *w = weakSelf.view.window ?: win;
-        if (previous) w.contentViewController = previous;
+        WCFullScreenClockController *cur = weakSelf.fullScreen;
         weakSelf.fullScreen = nil;
+        // 进出同一路径：全屏淡出 → 换回主页面并淡入（不透明容器用纯透明度，避免暴露窗口背板）。
+        [WCMotion crossfadeOut:cur.view completion:^{
+            if (previous) { w.contentViewController = previous; [WCMotion crossfadeIn:previous.view]; }
+        }];
     };
     win.contentViewController = fs;
+    [WCMotion crossfadeIn:fs.view];
     self.fullScreen = fs;
 }
 
