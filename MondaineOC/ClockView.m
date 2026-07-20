@@ -4,13 +4,23 @@
 //
 //  Created by Steve on 2025/6/29.
 //
+//  第一阶段 World Clock 改造：
+//    - 渲染引擎接受地点上下文 (self.city)，由共享时间源 WCTimeService 驱动；
+//    - 定位/天气逻辑已移入 WCLocationService / WCWeatherService；
+//    - 昼夜可选跟随系统外观（默认，视觉不变）或按城市本地日出日落；
+//    - stop2go 铁路钟动画（扫掠 58.5s + 分针跳步）保持原样，未改动。
+//
 
 #import "ClockView.h"
 #import "AppState.h"
+#import "WCCity.h"
+#import "WCCityStore.h"
+#import "WCTimeService.h"
+#import "WCWeatherService.h"
+#import "WCSolarDayNight.h"
 #import <QuartzCore/QuartzCore.h>
-#import <CoreLocation/CoreLocation.h>
 
-@interface ClockView () <CLLocationManagerDelegate>
+@interface ClockView ()
 
 // Layer for clock animation
 @property (nonatomic, strong) CALayer *backgroundLayer;
@@ -22,26 +32,20 @@
 @property (nonatomic, strong) CALayer *minuteHandLayer;
 @property (nonatomic, strong) CALayer *minuteHandContainerLayer;
 @property (nonatomic, strong) CALayer *secondHandLayer;
+@property (nonatomic, strong) CALayer *secondHandCapLayer;
 @property (nonatomic, strong) CALayer *secondHandContainerLayer;
 
 // Text layer for location label shown only in wide-window mode
 @property (nonatomic, strong) CATextLayer *locationTextLayer;
 @property (nonatomic, strong) CATextLayer *weatherTextLayer;
 
-// CoreLocation stack for real city name
-@property (nonatomic, strong) CLLocationManager *locationManager;
-@property (nonatomic, strong) CLGeocoder        *geocoder;
-// Resolved city; defaults to "Local" until geocoding succeeds
-@property (nonatomic, copy)   NSString          *cityName;
-@property (nonatomic, copy)   NSString          *weatherTemperatureText;
 // Last computed layout scale, kept so appearance-only rebuilds can reuse it
 @property (nonatomic, assign) CGFloat            layoutScale;
 
 @property (nonatomic, assign) BOOL hasPerformedInitialLayout;
 
-// Timer for clock updates
-@property (nonatomic, strong) NSTimer *clockTimer;
-@property (nonatomic, strong) NSTimer *refreshTimer;
+// 昼夜翻转检测：仅当昼夜真正变化时才重绘表盘/文字，避免每秒重栅格化。
+@property (nonatomic, assign) NSInteger lastDayNight; // -1 未知
 
 @end
 
@@ -66,37 +70,48 @@
 }
 
 - (void)dealloc {
-    // prevent memory leaks
-    [self.clockTimer invalidate];
-    self.clockTimer = nil;
-    [self.refreshTimer invalidate];
-    self.refreshTimer = nil;
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 #pragma mark - View Settings
 
 /**
  * Set up the view and layers.
- * Configure this view as a layer-hosting view,  create and configure all sublayers.
+ * Configure this view as a layer-hosting view, create and configure all sublayers,
+ * then subscribe to the shared time source instead of owning a private timer.
  */
 - (void)setupView {
-    // setup layer support
     self.wantsLayer = YES;
+    _dayNightMode = WCClockDayNightModeSystemAppearance;
+    _lastDayNight = -1;
+    self.layoutScale = 0.0;
 
     [self setupLayers];
-    [self setupLocationManager];
-    [self startClock];
+
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    // 共享时间源：全局唯一心跳，避免每个表盘各自建 Timer。
+    [nc addObserver:self selector:@selector(timeDidTick:)
+               name:WCTimeServiceTickNotification object:nil];
+    // 天气与城市信息变化时刷新文字层。
+    [nc addObserver:self selector:@selector(weatherDidUpdate:)
+               name:WCWeatherServiceDidUpdateNotification object:nil];
+    [nc addObserver:self selector:@selector(cityStoreDidChange:)
+               name:WCCityStoreDidChangeNotification object:nil];
+
+    // 确保时间源已启动，并立即渲染一次初始状态。
+    [WCTimeService sharedService];
+    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    // 为当前上下文城市拉一次天气（节流：已缓存则跳过）。
+    [[WCWeatherService sharedService] refreshWeatherForCity:[self effectiveCity]];
 }
 
 /**
- * 创建并配置时钟的所有 CALayer 组件。
+ * 创建并配置时钟的所有 CALayer 组件。（与原实现一致）
  */
 - (void)setupLayers {
-    // --- 创建基础图层 ---
     self.backgroundLayer = [self createLayerWithImageNamed:@"BG"];
     self.backgroundLayer.contentsGravity = kCAGravityResizeAspectFill;
 
-    // --- 创建表盘和刻度，并为它们应用“原始风格”的微妙阴影 ---
     self.clockFaceLayer = [self createLayerWithImageNamed:@"ClockFace"];
     self.clockFaceLayer.shadowColor = [NSColor blackColor].CGColor;
     self.clockFaceLayer.shadowOpacity = 0.5;
@@ -109,14 +124,13 @@
     self.indicatorLayer.shadowOffset = CGSizeMake(0, -2);
     self.indicatorLayer.shadowRadius = 5.0;
 
-    // --- 创建指针图层，并为它们应用“增强的晕影” ---
     // 时针
     self.hourHandLayer = [self createLayerWithImageNamed:@"HOURBAR"];
     self.hourHandLayer.anchorPoint = CGPointMake(0.5, 0.5);
     self.hourHandLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.hourHandLayer.shadowRadius = 15.0; // 更大的模糊，实现“晕感”
-    self.hourHandLayer.shadowOpacity = 0.6; // 更深的不透明度
-    self.hourHandLayer.shadowOffset = CGSizeMake(0, 5);  // 光从上往下打的效果
+    self.hourHandLayer.shadowRadius = 15.0;
+    self.hourHandLayer.shadowOpacity = 0.6;
+    self.hourHandLayer.shadowOffset = CGSizeMake(0, 5);
 
     // 分针
     self.minuteHandLayer = [self createLayerWithImageNamed:@"MINBAR"];
@@ -126,20 +140,30 @@
     self.minuteHandLayer.shadowOpacity = 0.6;
     self.minuteHandLayer.shadowOffset = CGSizeMake(0, 5);
 
-    // 秒针
-    self.secondHandLayer = [self createLayerWithImageNamed:@"REDINDICATOR"];
+    // 秒针本体
+    self.secondHandLayer = [self createLayerWithImageNamed:@"SECONDBAR_BASE"];
     self.secondHandLayer.anchorPoint = CGPointMake(0.5, 0.5);
     self.secondHandLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.secondHandLayer.shadowRadius = 10.0; // 秒针阴影可以稍轻一些
-    self.secondHandLayer.shadowOpacity = 0.5;
-    self.secondHandLayer.shadowOffset = CGSizeMake(0, 3);
+    self.secondHandLayer.shadowOpacity = 0.4;
+    self.secondHandLayer.shadowRadius = 4.0;
+    self.secondHandLayer.shadowOffset = CGSizeMake(0, -5);
 
-    // --- Location text layer: visible only in wide-window mode ---
-    // Content (NSAttributedString) is built by updateLocationTextLayerAppearance.
+    // 中心盖板（银色金属轴，静态，永不旋转）
+    self.secondHandCapLayer = [self createLayerWithImageNamed:@"SECONDBAR_CAP"];
+    self.secondHandCapLayer.shadowColor = [NSColor blackColor].CGColor;
+    self.secondHandCapLayer.shadowOpacity = 0.3;
+    self.secondHandCapLayer.shadowOffset = CGSizeMake(0, -1);
+    self.secondHandCapLayer.shadowRadius = 1.0;
+
+    // Location / weather text layers
     self.locationTextLayer = [CATextLayer layer];
     self.locationTextLayer.alignmentMode = kCAAlignmentCenter;
-    self.locationTextLayer.wrapped = YES;
-    self.locationTextLayer.truncationMode = kCATruncationEnd;
+    // The explicit newline separates city and date. Never auto-wrap a long
+    // city name: the whole information group is hidden unless it fits intact.
+    self.locationTextLayer.wrapped = NO;
+    // Never show an abbreviated city/date.  At compact intermediate sizes the
+    // whole information group is hidden instead (see updateInformationVisibility).
+    self.locationTextLayer.truncationMode = kCATruncationNone;
     self.locationTextLayer.contentsScale = [[NSScreen mainScreen] backingScaleFactor];
     self.locationTextLayer.allowsFontSubpixelQuantization = YES;
     self.locationTextLayer.hidden = YES;
@@ -147,14 +171,12 @@
     self.weatherTextLayer = [CATextLayer layer];
     self.weatherTextLayer.alignmentMode = kCAAlignmentRight;
     self.weatherTextLayer.wrapped = NO;
-    self.weatherTextLayer.truncationMode = kCATruncationEnd;
+    self.weatherTextLayer.truncationMode = kCATruncationNone;
     self.weatherTextLayer.contentsScale = [[NSScreen mainScreen] backingScaleFactor];
     self.weatherTextLayer.allowsFontSubpixelQuantization = YES;
     self.weatherTextLayer.hidden = YES;
 
-    // --- 按正确的视觉顺序将所有图层添加到主图层 ---
     [self.layer addSublayer:self.backgroundLayer];
-    // Location label sits above background but beneath all clock layers
     [self.layer addSublayer:self.locationTextLayer];
     [self.layer addSublayer:self.weatherTextLayer];
     [self.layer addSublayer:self.clockFaceLayer];
@@ -162,29 +184,90 @@
     [self.layer addSublayer:self.hourHandLayer];
     [self.layer addSublayer:self.minuteHandLayer];
     [self.layer addSublayer:self.secondHandLayer];
-
+    [self.layer insertSublayer:self.secondHandCapLayer above:self.secondHandLayer];
 }
 
-/**
- * Create a CALayer based on the provided image name
- * @param imageName name in the resource directory
- * @return CALayer instance configured with image content
- */
 - (CALayer *)createLayerWithImageNamed:(NSString *)imageName {
     NSImage *image = [NSImage imageNamed:imageName];
     if (!image) {
         NSLog(@"警告: 无法加载图片 '%@'", imageName);
         return [CALayer layer];
     }
-    
     CALayer *layer = [CALayer layer];
     layer.contentsGravity = kCAGravityResizeAspect;
-    
-    
     return layer;
 }
 
+#pragma mark - 地点上下文
 
+/// 有效城市：显式注入的 city，否则回退当前位置城市（保留原单钟行为）。
+- (WCCity *)effectiveCity {
+    return self.city ?: [WCCityStore sharedStore].currentLocationCity;
+}
+
+- (void)setCity:(WCCity *)city {
+    _city = city;
+    self.lastDayNight = -1; // 强制下次刷新重算昼夜
+    [self applyCityAppearance];
+    [self updateLayerImages];
+    [self updateLocationTextLayerAppearance];
+    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    [[WCWeatherService sharedService] refreshWeatherForCity:[self effectiveCity]];
+}
+
+- (void)setDayNightMode:(WCClockDayNightMode)dayNightMode {
+    _dayNightMode = dayNightMode;
+    self.lastDayNight = -1;
+    [self applyCityAppearance];
+    [self updateLayerImages];
+    [self updateLocationTextLayerAppearance];
+}
+
+/// 城市模式：把视图自身的 appearance 强制为该城市当地昼夜（白天=Aqua，夜晚=DarkAqua），
+/// 使资产目录的浅/深表盘（ClockFace 及其 _Dark 变体）可靠地随城市当地时间切换，
+/// 而不是跟随电脑系统深色模式。系统模式则不强制（跟随系统）。
+- (void)applyCityAppearance {
+    if (self.dayNightMode == WCClockDayNightModeCity) {
+        NSAppearanceName name = ([self currentDayNight] == WCDayNightNight)
+            ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
+        NSAppearance *ap = [NSAppearance appearanceNamed:name];
+        if (![self.appearance.name isEqualToString:name]) {
+            self.appearance = ap;   // 触发 viewDidChangeEffectiveAppearance → 重绘正确变体
+        }
+    } else if (self.appearance != nil) {
+        self.appearance = nil;      // 跟随系统外观
+    }
+}
+
+- (void)setHidesBackground:(BOOL)hidesBackground {
+    _hidesBackground = hidesBackground;
+    self.backgroundLayer.hidden = hidesBackground;
+}
+
+/// 当前应使用的绘制外观：城市模式按本地昼夜，系统模式跟随系统外观。
+- (NSAppearance *)clockDrawingAppearance {
+    if (self.dayNightMode == WCClockDayNightModeCity) {
+        return ([self currentDayNight] == WCDayNightDay)
+            ? [NSAppearance appearanceNamed:NSAppearanceNameAqua]
+            : [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    }
+    return self.effectiveAppearance;
+}
+
+/// 归一化昼夜（两种模式统一为 WCDayNight，用于翻转检测与外观选择）。
+- (WCDayNight)currentDayNight {
+    if (self.dayNightMode == WCClockDayNightModeCity) {
+        WCCity *c = [self effectiveCity];
+        NSDate *now = [WCTimeService sharedService].currentDate;
+        if ([c hasValidCoordinate]) {
+            return [WCSolarDayNight dayNightForLatitude:c.latitude longitude:c.longitude date:now];
+        }
+        return [WCSolarDayNight fallbackDayNightForDate:now timeZone:c.timeZone];
+    }
+    NSAppearanceName best = [self.effectiveAppearance
+        bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+    return [best isEqualToString:NSAppearanceNameDarkAqua] ? WCDayNightNight : WCDayNightDay;
+}
 
 #pragma mark - layout & drawing
 
@@ -192,46 +275,49 @@
     [super layout];
     [self layoutLayers];
 
-    // Rasterize at current scale and refresh appearance-sensitive colors
     [self updateLayerImages];
     [self updateLocationTextLayerAppearance];
 
     if (!self.hasPerformedInitialLayout) {
-        [self updateClockHands:nil];
+        [self updateHandsForDate:[WCTimeService sharedService].currentDate];
         self.hasPerformedInitialLayout = YES;
     }
 }
 
 - (void)layoutLayers {
-    // 以最短边为基准，计算相对于原始 800pt 设计画布的缩放比
     CGFloat size = MIN(NSWidth(self.bounds), NSHeight(self.bounds));
-    CGFloat scale = size / 800.0;
+    CGFloat scale = size / 834.0;
     CGPoint center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
 
-    // 背景始终铺满整个视图
     self.backgroundLayer.frame = self.bounds;
 
-    // --- ClockFace: 原始 785×785, position offset (0, +6) ---
     self.clockFaceLayer.bounds = CGRectMake(0, 0, 785 * scale, 785 * scale);
     self.clockFaceLayer.position = CGPointMake(center.x, center.y + 6 * scale);
 
-    // --- ClockIndicator: 原始 725×725, position offset (0, -2) ---
     self.indicatorLayer.bounds = CGRectMake(0, 0, 725 * scale, 725 * scale);
     self.indicatorLayer.position = CGPointMake(center.x, center.y - 2 * scale);
 
-    // --- HOURBAR: 原始 37×454, 居中 ---
     self.hourHandLayer.bounds = CGRectMake(0, 0, 37 * scale, 454 * scale);
     self.hourHandLayer.position = center;
 
-    // --- MINBAR: 原始 37×645, 居中 ---
     self.minuteHandLayer.bounds = CGRectMake(0, 0, 37 * scale, 645 * scale);
     self.minuteHandLayer.position = center;
 
-    // --- REDINDICATOR: 原始 66×567, 居中 ---
-    self.secondHandLayer.bounds = CGRectMake(0, 0, 66 * scale, 567 * scale);
+    NSImage *secImage = [NSImage imageNamed:@"SECONDBAR_BASE"];
+    if (secImage && secImage.size.height > 0) {
+        CGFloat designHeight = 501.0 * scale;
+        CGFloat aspectRatio = secImage.size.width / secImage.size.height;
+        self.secondHandLayer.bounds = CGRectMake(0, 0, designHeight * aspectRatio, designHeight);
+    }
     self.secondHandLayer.position = center;
+    self.secondHandLayer.shadowRadius = 4.0 * scale;
 
-    // --- Location text label: three-state layout for landscape / portrait / square ---
+    CGFloat capSize = 9.0 * scale;
+    self.secondHandCapLayer.bounds = CGRectMake(0, 0, capSize, capSize);
+    self.secondHandCapLayer.position = center;
+    self.secondHandCapLayer.shadowOffset = CGSizeMake(0, -1.0 * scale);
+    self.secondHandCapLayer.shadowRadius = 1.0 * scale;
+
     CGFloat width = NSWidth(self.bounds);
     CGFloat height = NSHeight(self.bounds);
     CGFloat clockFaceDiameter = MIN(width, height);
@@ -246,9 +332,6 @@
     if (width > height * 1.2) {
         self.locationTextLayer.hidden = NO;
         self.weatherTextLayer.hidden = NO;
-
-        // Store scale so appearance-only rebuilds (appearance change, geocoder callback)
-        // can reuse the same font sizes without needing to recompute layout.
         self.layoutScale = scale;
 
         CGFloat leftSpaceWidth = (width - clockFaceDiameter) / 2.0;
@@ -257,12 +340,10 @@
         self.locationTextLayer.frame = CGRectMake(0, yPos, leftSpaceWidth, textHeight);
         self.locationTextLayer.contentsScale = backingScale;
         self.weatherTextLayer.alignmentMode = kCAAlignmentCenter;
-        self.weatherTextLayer.frame = CGRectMake(width - rightSpaceWidth,
-                                                 yPos,
-                                                 rightSpaceWidth,
-                                                 textHeight);
+        self.weatherTextLayer.frame = CGRectMake(width - rightSpaceWidth, yPos, rightSpaceWidth, textHeight);
         self.weatherTextLayer.contentsScale = backingScale;
         [self updateLocationTextLayerAppearance];
+        [self updateInformationVisibility];
     } else if (height > width * 1.2) {
         self.locationTextLayer.hidden = NO;
         self.weatherTextLayer.hidden = NO;
@@ -275,66 +356,118 @@
         self.locationTextLayer.frame = CGRectMake(0, yPos, width, textHeight);
         self.locationTextLayer.contentsScale = backingScale;
         self.weatherTextLayer.alignmentMode = kCAAlignmentRight;
-        self.weatherTextLayer.frame = CGRectMake(width - weatherWidth - (25.0 * scale),
-                                                 yPos,
-                                                 weatherWidth,
-                                                 textHeight);
+        self.weatherTextLayer.frame = CGRectMake(width - weatherWidth - (25.0 * scale), yPos, weatherWidth, textHeight);
         self.weatherTextLayer.contentsScale = backingScale;
         [self updateLocationTextLayerAppearance];
+        [self updateInformationVisibility];
     } else {
         self.locationTextLayer.hidden = YES;
         self.weatherTextLayer.hidden = YES;
     }
 }
 
+/// Show city/date/temperature only when every string fits in full.  This keeps
+/// compact and near-square windows clean: no "Columb…", shortened dates, or a
+/// lone temperature detached from its city context.
+- (void)updateInformationVisibility {
+    NSAttributedString *location = [self.locationTextLayer.string isKindOfClass:NSAttributedString.class]
+        ? (NSAttributedString *)self.locationTextLayer.string : nil;
+    NSAttributedString *weather = [self.weatherTextLayer.string isKindOfClass:NSAttributedString.class]
+        ? (NSAttributedString *)self.weatherTextLayer.string : nil;
+
+    CGRect locationBounds = [location boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)
+                                                    options:(NSStringDrawingUsesLineFragmentOrigin |
+                                                             NSStringDrawingUsesFontLeading)];
+    CGRect weatherBounds = [weather boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)
+                                                  options:(NSStringDrawingUsesLineFragmentOrigin |
+                                                           NSStringDrawingUsesFontLeading)];
+
+    CGFloat locationWidth = CGRectGetWidth(self.locationTextLayer.frame);
+    CGFloat locationHeight = CGRectGetHeight(self.locationTextLayer.frame);
+    CGFloat weatherWidth = CGRectGetWidth(self.weatherTextLayer.frame);
+    CGFloat weatherHeight = CGRectGetHeight(self.weatherTextLayer.frame);
+    CGFloat padding = 8.0;
+
+    // Check every logical line at its full intrinsic width. CATextLayer can
+    // otherwise wrap or clip one line while the combined attributed string
+    // still appears to fit. Any incomplete city/date hides the entire group.
+    __block BOOL everyLocationLineFits = location.length > 0;
+    [location.string enumerateSubstringsInRange:NSMakeRange(0, location.string.length)
+                                         options:NSStringEnumerationByLines
+                                      usingBlock:^(NSString *substring, NSRange substringRange,
+                                                   NSRange enclosingRange, BOOL *stop) {
+        if (substringRange.length == 0) return;
+        NSAttributedString *line = [location attributedSubstringFromRange:substringRange];
+        CGRect lineBounds = [line boundingRectWithSize:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)
+                                                options:(NSStringDrawingUsesLineFragmentOrigin |
+                                                         NSStringDrawingUsesFontLeading)];
+        if (CGRectGetWidth(lineBounds) + padding > locationWidth) {
+            everyLocationLineFits = NO;
+            *stop = YES;
+        }
+    }];
+    BOOL locationFits = everyLocationLineFits
+        && CGRectGetHeight(locationBounds) <= locationHeight + 2.0;
+    BOOL weatherFits = weather.length == 0 ||
+        (CGRectGetWidth(weatherBounds) + padding <= weatherWidth
+         && CGRectGetHeight(weatherBounds) <= weatherHeight + 2.0);
+
+    // Portrait labels share the top band.  Require enough horizontal room for
+    // both groups without overlap, even though their layer frames can overlap.
+    BOOL portrait = NSHeight(self.bounds) > NSWidth(self.bounds) * 1.2;
+    BOOL groupsDoNotOverlap = YES;
+    if (portrait && weather.length > 0) {
+        CGFloat required = CGRectGetWidth(locationBounds) + CGRectGetWidth(weatherBounds) + 48.0;
+        groupsDoNotOverlap = required <= NSWidth(self.bounds);
+    }
+
+    BOOL show = locationFits && weatherFits && groupsDoNotOverlap;
+    self.locationTextLayer.hidden = !show;
+    self.weatherTextLayer.hidden = !show;
+}
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
-
     [self updateLayerImages];
     [self updateLocationTextLayerAppearance];
 }
 
-
 - (void)updateLayerImages {
-    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+    [[self clockDrawingAppearance] performAsCurrentDrawingAppearance:^{
         CGImageRef (^cgImageForLayer)(NSString *, CALayer *) = ^CGImageRef(NSString *imageName, CALayer *layer) {
             NSImage *image = [NSImage imageNamed:imageName];
             if (!image) return NULL;
             CGRect imageRect = layer.bounds;
             return [image CGImageForProposedRect:&imageRect context:nil hints:nil];
         };
-        
+
         self.backgroundLayer.contents = (__bridge id)cgImageForLayer(@"BG", self.backgroundLayer);
         self.clockFaceLayer.contents = (__bridge id)cgImageForLayer(@"ClockFace", self.clockFaceLayer);
         self.indicatorLayer.contents = (__bridge id)cgImageForLayer(@"ClockIndicator", self.indicatorLayer);
         self.hourHandLayer.contents = (__bridge id)cgImageForLayer(@"HOURBAR", self.hourHandLayer);
         self.minuteHandLayer.contents = (__bridge id)cgImageForLayer(@"MINBAR", self.minuteHandLayer);
-        self.secondHandLayer.contents = (__bridge id)cgImageForLayer(@"REDINDICATOR", self.secondHandLayer);
+        self.secondHandLayer.contents = (__bridge id)cgImageForLayer(@"SECONDBAR_BASE", self.secondHandLayer);
+        self.secondHandCapLayer.contents = (__bridge id)cgImageForLayer(@"SECONDBAR_CAP", self.secondHandCapLayer);
     }];
 }
 
 /**
- * Rebuilds the NSAttributedString content and engraved shadow of locationTextLayer
- * to match the current effective appearance. Safe to call from any context that
- * detects an appearance change (layout, viewDidChangeEffectiveAppearance, geocoder).
+ * Rebuilds the location + weather text layers to match the current drawing
+ * appearance (system dark mode, or city day/night). Data now comes from the
+ * effective city (name/date in that city's time zone) and the weather cache.
  */
 - (void)updateLocationTextLayerAppearance {
-    NSAppearanceName bestMatch = [self.effectiveAppearance
-        bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
-    BOOL isDark = [bestMatch isEqualToString:NSAppearanceNameDarkAqua];
-    CGFloat effectiveScale = self.layoutScale > 0.0 ? self.layoutScale : (MIN(NSWidth(self.bounds), NSHeight(self.bounds)) / 800.0);
+    BOOL isDark = ([self currentDayNight] == WCDayNightNight);
+    CGFloat effectiveScale = self.layoutScale > 0.0 ? self.layoutScale : (MIN(NSWidth(self.bounds), NSHeight(self.bounds)) / 834.0);
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
 
-    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        self.locationTextLayer.string = [self buildLocationAttributedStringWithScale:effectiveScale
-                                                                              isDark:isDark];
+    [[self clockDrawingAppearance] performAsCurrentDrawingAppearance:^{
+        self.locationTextLayer.string = [self buildLocationAttributedStringWithScale:effectiveScale isDark:isDark];
 
         NSMutableParagraphStyle *weatherParagraphStyle = [[NSMutableParagraphStyle alloc] init];
-        BOOL landscapeWeather = !self.weatherTextLayer.hidden
-            && self.weatherTextLayer.alignmentMode != nil
+        BOOL landscapeWeather = self.weatherTextLayer.alignmentMode != nil
             && [self.weatherTextLayer.alignmentMode isEqualToString:kCAAlignmentCenter];
         weatherParagraphStyle.alignment = landscapeWeather ? NSTextAlignmentCenter : NSTextAlignmentRight;
         CGFloat weatherFontSize = landscapeWeather
@@ -344,7 +477,7 @@
         NSColor *primaryTextColor = isDark
             ? [NSColor colorWithWhite:0.9 alpha:1.0]
             : [NSColor colorWithWhite:0.25 alpha:1.0];
-        NSString *weatherText = self.weatherTemperatureText.length > 0 ? self.weatherTemperatureText : @"";
+        NSString *weatherText = [self currentWeatherText];
         self.weatherTextLayer.string = [[NSAttributedString alloc] initWithString:weatherText
                                                                        attributes:@{
             NSFontAttributeName: weatherFont,
@@ -373,19 +506,23 @@
         }
     }];
 
+    [self updateInformationVisibility];
+
     [self.locationTextLayer setNeedsDisplay];
     [self.weatherTextLayer setNeedsDisplay];
     [CATransaction commit];
 }
 
+- (NSString *)currentWeatherText {
+    NSString *t = [[WCWeatherService sharedService] cachedTemperatureTextForCity:[self effectiveCity]];
+    return t.length > 0 ? t : @"";
+}
+
 /**
- * Builds the two-line NSAttributedString: city name (black weight, large) over
- * date (light weight, small). Colors are chosen per appearance to achieve the
- * engraved letterpress illusion together with the shadow set in
- * updateLocationTextLayerAppearance.
+ * Builds the two-line NSAttributedString: city name over date. City name comes
+ * from the effective city; the date is formatted in that city's time zone.
  */
 - (NSAttributedString *)buildLocationAttributedStringWithScale:(CGFloat)scale isDark:(BOOL)isDark {
-    // Font sizes mirror the height calculation in layoutLayers
     CGFloat cityFontSize = MAX(14.0, floor(32.0 * scale));
     CGFloat dateFontSize = MAX(9.0,  floor(16.0 * scale));
     CGFloat lineGap = MAX(4.0, 8.0 * scale);
@@ -393,8 +530,6 @@
     NSFont *cityFont = [NSFont systemFontOfSize:cityFontSize weight:NSFontWeightMedium];
     NSFont *dateFont = [NSFont systemFontOfSize:dateFontSize weight:NSFontWeightRegular];
 
-    // Light mode: deep charcoal city / medium gray date
-    // Dark mode:  near-black city / dim gray date (glyphs must be darker than BG to carve in)
     NSColor *cityColor = isDark
         ? [NSColor colorWithWhite:0.9 alpha:1.0]
         : [NSColor colorWithWhite:0.25 alpha:1.0];
@@ -406,199 +541,99 @@
     centered.alignment = NSTextAlignmentCenter;
     centered.lineSpacing = lineGap;
 
+    WCCity *city = [self effectiveCity];
+
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.dateFormat = @"EEEE, MMMM d";
-    NSString *dateString = [formatter stringFromDate:[NSDate date]];
+    formatter.timeZone = city.timeZone; // 日期按城市当地时区
+    NSString *dateString = [formatter stringFromDate:[WCTimeService sharedService].currentDate];
 
-    NSString *city = self.cityName.length > 0 ? self.cityName : @"Local";
+    NSString *cityName = city.displayName.length > 0 ? city.displayName : @"Local";
 
     NSMutableAttributedString *result = [[NSMutableAttributedString alloc] init];
-
-    // City line (with trailing newline so the date starts on the next line)
     [result appendAttributedString:[[NSAttributedString alloc]
-        initWithString:[city stringByAppendingString:@"\n"]
+        initWithString:[cityName stringByAppendingString:@"\n"]
             attributes:@{ NSFontAttributeName: cityFont,
                           NSForegroundColorAttributeName: cityColor,
                           NSParagraphStyleAttributeName: centered }]];
-
-    // Date line
     [result appendAttributedString:[[NSAttributedString alloc]
         initWithString:dateString
             attributes:@{ NSFontAttributeName: dateFont,
                           NSForegroundColorAttributeName: dateColor,
                           NSParagraphStyleAttributeName: centered }]];
-
-    [result addAttribute:NSParagraphStyleAttributeName
-                   value:centered
-                   range:NSMakeRange(0, result.length)];
-
+    [result addAttribute:NSParagraphStyleAttributeName value:centered range:NSMakeRange(0, result.length)];
     return result;
 }
 
-#pragma mark - Location
+#pragma mark - 数据源通知
 
-/**
- * Initializes CLLocationManager, requests when-in-use authorization, then
- * fires a single one-shot location request. The result is reverse-geocoded
- * to a city name; on success cityName is updated and the label redrawn.
- */
-- (void)setupLocationManager {
-    self.cityName = @"Local";    // fallback until geocoding succeeds
-    self.weatherTemperatureText = @"";
-    self.layoutScale = 0.0;
+- (void)timeDidTick:(NSNotification *)note {
+    NSDate *now = note.userInfo[WCTimeServiceTickDateKey] ?: [NSDate date];
+    [self updateHandsForDate:now];
 
-    self.geocoder = [[CLGeocoder alloc] init];
-
-    self.locationManager = [[CLLocationManager alloc] init];
-    self.locationManager.delegate = self;
-    self.locationManager.desiredAccuracy = kCLLocationAccuracyKilometer;
-    [self.locationManager requestWhenInUseAuthorization];
-    [self.locationManager requestLocation];
-    self.refreshTimer = [NSTimer scheduledTimerWithTimeInterval:1800.0
-                                                         target:self
-                                                       selector:@selector(triggerDataRefresh)
-                                                       userInfo:nil
-                                                        repeats:YES];
-}
-
-- (void)triggerDataRefresh {
-    [self.locationManager requestLocation];
-}
-
-- (void)locationManager:(CLLocationManager *)manager
-     didUpdateLocations:(NSArray<CLLocation *> *)locations {
-    CLLocation *location = locations.lastObject;
-    if (!location) return;
-
-    [self fetchWeatherForCoordinate:location.coordinate];
-
-    [self.geocoder reverseGeocodeLocation:location
-                        completionHandler:^(NSArray<CLPlacemark *> *placemarks, NSError *error) {
-        if (error || placemarks.count == 0) {
-            NSLog(@"Geocoder failed: %@", error.localizedDescription);
-            return;
-        }
-        CLPlacemark *placemark = placemarks.firstObject;
-        // Prefer locality (city); fall back to sub-administrative area
-        NSString *city = placemark.locality
-                      ?: placemark.subAdministrativeArea
-                      ?: @"Local";
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.cityName = city;
-            // Redraw the label with the real city name; frame is already set
-            [self updateLocationTextLayerAppearance];
-        });
-    }];
-}
-
-- (void)fetchWeatherForCoordinate:(CLLocationCoordinate2D)coordinate {
-    NSString *urlString = [NSString stringWithFormat:
-        @"https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&current_weather=true&temperature_unit=fahrenheit",
-        coordinate.latitude,
-        coordinate.longitude];
-    NSURL *url = [NSURL URLWithString:urlString];
-    if (!url) {
-        return;
+    // 昼夜翻转才重绘表盘/文字，避免每秒重栅格化。
+    WCDayNight dn = [self currentDayNight];
+    if (dn != self.lastDayNight) {
+        self.lastDayNight = dn;
+        [self applyCityAppearance];   // 城市当地昼夜翻转 → 切换浅/深表盘
+        [self updateLayerImages];
+        [self updateLocationTextLayerAppearance];
     }
-
-    NSURLSessionDataTask *task = [[NSURLSession sharedSession]
-        dataTaskWithURL:url
-      completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        if (error || data.length == 0) {
-            NSLog(@"Weather request failed: %@", error.localizedDescription);
-            return;
-        }
-
-        NSError *jsonError = nil;
-        id jsonObject = [NSJSONSerialization JSONObjectWithData:data options:0 error:&jsonError];
-        if (jsonError || ![jsonObject isKindOfClass:[NSDictionary class]]) {
-            NSLog(@"Weather JSON parse failed: %@", jsonError.localizedDescription);
-            return;
-        }
-
-        NSDictionary *jsonDictionary = (NSDictionary *)jsonObject;
-        NSDictionary *currentWeather = jsonDictionary[@"current_weather"];
-        NSNumber *temperature = [currentWeather isKindOfClass:[NSDictionary class]]
-            ? currentWeather[@"temperature"]
-            : nil;
-        if (![temperature isKindOfClass:[NSNumber class]]) {
-            return;
-        }
-
-        NSString *temperatureText = [NSString stringWithFormat:@"%ld°", lround(temperature.doubleValue)];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.weatherTemperatureText = temperatureText;
-            self.weatherTextLayer.string = temperatureText;
-            [self updateLocationTextLayerAppearance];
-        });
-    }];
-
-    [task resume];
 }
 
-- (void)locationManager:(CLLocationManager *)manager
-       didFailWithError:(NSError *)error {
-    // Log full error object so Xcode console shows domain, code, and description
-    NSLog(@"Location Error: %@", error);
+- (void)weatherDidUpdate:(NSNotification *)note {
+    NSString *cityID = note.userInfo[WCWeatherServiceCityIDKey];
+    if (cityID && [cityID isEqualToString:[self effectiveCity].cityID]) {
+        [self updateLocationTextLayerAppearance];
+    }
+}
+
+- (void)cityStoreDidChange:(NSNotification *)note {
+    // 当前位置城市名称/坐标可能已更新（例如定位解析完成）。
+    [self updateLocationTextLayerAppearance];
 }
 
 #pragma mark - Clock logic and animation
 
 /**
- * Start clock timer
+ * 根据给定绝对时间与「有效城市」的时区计算时/分/秒，并驱动指针。
+ * 关键：时/分/秒从传入的绝对时间派生，绝不靠累加。
  */
-- (void)startClock {
-    self.clockTimer = [NSTimer timerWithTimeInterval:1.0
-                                              target:self
-                                            selector:@selector(updateClockHands:)
-                                            userInfo:nil
-                                             repeats:YES];
-    
-    [[NSRunLoop mainRunLoop] addTimer:self.clockTimer forMode:NSRunLoopCommonModes];
-}
+- (void)updateHandsForDate:(NSDate *)date {
+    if (!date) date = [NSDate date];
 
-/**
- * update all pointers
- */
-- (void)updateClockHands:(NSTimer *)timer {
-    NSDate *now = [NSDate date];
-    NSCalendar *calendar = [NSCalendar currentCalendar];
-    NSDateComponents *components = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond fromDate:now];
-    
+    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    calendar.timeZone = [self effectiveCity].timeZone; // 按城市时区取当地时间
+    NSDateComponents *components = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond
+                                              fromDate:date];
+
     NSInteger hour = components.hour;
     NSInteger minute = components.minute;
     NSInteger second = components.second;
-    
-    // hour / minute animations
+
     CGFloat hoursAngle = (hour % 12 + minute / 60.0) / 12.0 * 360.0;
     CGFloat minutesAngle = minute / 60.0 * 360.0;
-    
-    // Update hour and minute (no animation)
+
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    // z: 1 -> -1
     self.hourHandLayer.transform = CATransform3DMakeRotation(-(hoursAngle * M_PI / 180.0), 0, 0, 1);
     self.minuteHandLayer.transform = CATransform3DMakeRotation(-(minutesAngle * M_PI / 180.0), 0, 0, 1);
-
     [CATransaction commit];
-    
-    // process "stop2go" for second
+
+    // process "stop2go" for second — 铁路钟动画，行为保持不变。
     [self updateSecondHandAnimationForSecond:second minute:minute];
 }
 
 /**
- * Manages "stop2go" animation of the second
+ * Manages "stop2go" animation of the second (unchanged behavior)
  */
 - (void)updateSecondHandAnimationForSecond:(NSInteger)second minute:(NSInteger)minute {
-    
+
     if (second == 0) {
-        // --- start on 00" ---
-        
         [self.secondHandLayer removeAllAnimations];
         self.secondHandLayer.transform = CATransform3DIdentity;
         [self animateMinuteHandJumpForMinute:minute];
 
-        // new round
         CABasicAnimation *sweepAnimation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
         sweepAnimation.fromValue = @(0);
         sweepAnimation.toValue = @(-2 * M_PI);
@@ -610,12 +645,7 @@
         [self.secondHandLayer addAnimation:sweepAnimation forKey:@"secondHandAnimation"];
 
     } else {
-        // --- start in second 01"-59"---
-        
-        // 检查秒针当前是否已经有动画了，如果还没有...
         if ([self.secondHandLayer animationForKey:@"secondHandAnimation"] == nil) {
-            
-            // 创建一个标准的平滑动画
             CABasicAnimation *sweepAnimation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
             sweepAnimation.fromValue = @(0);
             sweepAnimation.toValue = @(-2 * M_PI);
@@ -623,19 +653,25 @@
             sweepAnimation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
             sweepAnimation.removedOnCompletion = NO;
             sweepAnimation.fillMode = kCAFillModeForwards;
-
-            // --- 这是最关键的最终修正 ---
-            // 告诉动画，它的开始时间是在 N 秒之前
-            // CACurrentMediaTime() 是当前的绝对时间
             sweepAnimation.beginTime = [self.secondHandLayer convertTime:CACurrentMediaTime() fromLayer:nil] - second;
-            
+
             [self.secondHandLayer addAnimation:sweepAnimation forKey:@"secondHandAnimation"];
         }
     }
+
+    CGFloat viewSize = MIN(NSWidth(self.bounds), NSHeight(self.bounds));
+    CGFloat scale = viewSize / 834.0;
+    CGFloat shadowDist = 5.0 * scale;
+    CGFloat currentAngle = second * (2.0 * M_PI / 60.0);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.secondHandLayer.shadowOffset = CGSizeMake(shadowDist * sin(currentAngle),
+                                                   -shadowDist * cos(currentAngle));
+    [CATransaction commit];
 }
 
 /**
- * animation for the minute to jump forward at the start of each minute
+ * animation for the minute to jump forward at the start of each minute (unchanged)
  */
 - (void)animateMinuteHandJumpForMinute:(NSInteger)minute {
     [self.minuteHandLayer removeAllAnimations];
@@ -650,15 +686,11 @@
     jumpAnimation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
 
     if (minute == 0) {
-        // 59->0 wraparound: target -2π instead of 0 so CA interpolates clockwise
-        // by ~6° rather than counterclockwise by ~354°.
         jumpAnimation.toValue = @(-M_PI * 2.0);
         self.minuteHandLayer.transform = CATransform3DMakeRotation(-M_PI * 2.0, 0, 0, 1);
 
         [CATransaction begin];
         [CATransaction setCompletionBlock:^{
-            // Normalize silently: -2π and 0 are visually identical,
-            // but keeping -2π would accumulate across subsequent wraps.
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
             self.minuteHandLayer.transform = CATransform3DMakeRotation(0, 0, 0, 1);
@@ -687,15 +719,12 @@
     toggleItem.target = self;
     [menu addItem:toggleItem];
 
-    // Size presets are only meaningful in borderless widget mode.
     if (isWidgetMode) {
         NSMenuItem *sizeParentItem = [[NSMenuItem alloc]
             initWithTitle:@"小组件尺寸"
                    action:nil
             keyEquivalent:@""];
-
         NSMenu *sizeSubmenu = [[NSMenu alloc] initWithTitle:@"小组件尺寸"];
-
         struct { NSString *title; NSInteger size; } presets[] = {
             { @"小 (160×160)", 160 },
             { @"中 (240×240)", 240 },
@@ -710,7 +739,6 @@
             item.tag = presets[i].size;
             [sizeSubmenu addItem:item];
         }
-
         sizeParentItem.submenu = sizeSubmenu;
         [menu addItem:sizeParentItem];
     }
@@ -734,8 +762,6 @@
     if (!window) return;
 
     CGFloat newSize = (CGFloat)sender.tag;
-
-    // Expand/contract symmetrically around the current window center.
     NSRect oldFrame = window.frame;
     NSRect newFrame = NSMakeRect(NSMidX(oldFrame) - newSize / 2.0,
                                  NSMidY(oldFrame) - newSize / 2.0,

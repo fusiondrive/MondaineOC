@@ -9,14 +9,14 @@
 /* Begin PBXBuildFile section */
 		AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF402E154ECC002B96B8 /* LICENSE.txt */; };
 		AAB4DF442E154FBB002B96B8 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF432E154FAD002B96B8 /* README.md */; };
-		AAB4DF462E1551A4002B96B8 /* preview.png in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF452E1551A4002B96B8 /* preview.png */; };
+		AAB4DF462E1551A4002B96B8 /* preview in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF452E1551A4002B96B8 /* preview */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		AA54438C2E11589A00023506 /* MondaineOC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MondaineOC.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAB4DF402E154ECC002B96B8 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 		AAB4DF432E154FAD002B96B8 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		AAB4DF452E1551A4002B96B8 /* preview.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = preview.png; sourceTree = "<group>"; };
+		AAB4DF452E1551A4002B96B8 /* preview */ = {isa = PBXFileReference; lastKnownFileType = file; path = preview; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -54,7 +54,7 @@
 		AA5443832E11589A00023506 = {
 			isa = PBXGroup;
 			children = (
-				AAB4DF452E1551A4002B96B8 /* preview.png */,
+				AAB4DF452E1551A4002B96B8 /* preview */,
 				AAB4DF402E154ECC002B96B8 /* LICENSE.txt */,
 				AAB4DF432E154FAD002B96B8 /* README.md */,
 				AA54438E2E11589A00023506 /* MondaineOC */,
@@ -135,7 +135,7 @@
 			files = (
 				AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */,
 				AAB4DF442E154FBB002B96B8 /* README.md in Resources */,
-				AAB4DF462E1551A4002B96B8 /* preview.png in Resources */,
+				AAB4DF462E1551A4002B96B8 /* preview in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,8 +304,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 11.5;
-				MARKETING_VERSION = 1.2.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fusiondrive.MondaineOC;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -349,8 +349,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 11.5;
-				MARKETING_VERSION = 1.2.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fusiondrive.MondaineOC;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;

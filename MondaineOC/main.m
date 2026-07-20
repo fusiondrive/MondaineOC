@@ -18,5 +18,5 @@ int main(int argc, const char * argv[]) {
         // Assign to shared NSApplication instance
         [application run];
     }
-    return NSApplicationMain(argc, argv);
+    return 0;
 }

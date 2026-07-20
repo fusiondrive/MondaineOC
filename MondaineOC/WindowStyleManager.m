@@ -5,6 +5,7 @@
 
 #import "WindowStyleManager.h"
 #import "AppState.h"
+#import <objc/runtime.h>
 
 static const NSWindowStyleMask kNormalStyleMask =
     NSWindowStyleMaskTitled         |
@@ -13,6 +14,10 @@ static const NSWindowStyleMask kNormalStyleMask =
     NSWindowStyleMaskMiniaturizable;
 
 static const NSTimeInterval kTransitionDuration = 0.25;
+static void *kPendingWidgetModeKey = &kPendingWidgetModeKey;
+static void *kPendingAnimationKey = &kPendingAnimationKey;
+static void *kFullscreenExitObserverKey = &kFullscreenExitObserverKey;
+static void *kIsExitingFullscreenKey = &kIsExitingFullscreenKey;
 
 @implementation WindowStyleManager
 
@@ -22,6 +27,12 @@ static const NSTimeInterval kTransitionDuration = 0.25;
                toWindow:(NSWindow *)window
                animated:(BOOL)animated {
     if (!window) return;
+
+    if ([self _windowIsFullscreen:window]) {
+        [self _queueModeChangeForWindow:window widgetMode:widgetMode animated:animated];
+        [self _beginFullscreenExitIfNeededForWindow:window];
+        return;
+    }
 
     if (animated) {
         [self performTransitionOnWindow:window block:^{
@@ -43,6 +54,77 @@ static const NSTimeInterval kTransitionDuration = 0.25;
 + (void)syncWithAppStateForWindow:(NSWindow *)window animated:(BOOL)animated {
     BOOL widgetMode = [AppState sharedState].isWidgetMode;
     [self applyWidgetMode:widgetMode toWindow:window animated:animated];
+}
+
+#pragma mark - Private: Fullscreen Coordination
+
++ (BOOL)_windowIsFullscreen:(NSWindow *)window {
+    return (window.styleMask & NSWindowStyleMaskFullScreen) == NSWindowStyleMaskFullScreen;
+}
+
++ (void)_queueModeChangeForWindow:(NSWindow *)window
+                       widgetMode:(BOOL)widgetMode
+                         animated:(BOOL)animated {
+    objc_setAssociatedObject(window,
+                             kPendingWidgetModeKey,
+                             @(widgetMode),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(window,
+                             kPendingAnimationKey,
+                             @(animated),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
++ (void)_beginFullscreenExitIfNeededForWindow:(NSWindow *)window {
+    NSNumber *isExitingFullscreen = objc_getAssociatedObject(window, kIsExitingFullscreenKey);
+    if (isExitingFullscreen.boolValue) {
+        return;
+    }
+
+    objc_setAssociatedObject(window,
+                             kIsExitingFullscreenKey,
+                             @YES,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    id observer = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSWindowDidExitFullScreenNotification
+                    object:window
+                     queue:nil
+                usingBlock:^(NSNotification * _Nonnull note) {
+        [self _handleWindowDidExitFullscreen:window];
+    }];
+
+    objc_setAssociatedObject(window,
+                             kFullscreenExitObserverKey,
+                             observer,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    [window toggleFullScreen:nil];
+}
+
++ (void)_handleWindowDidExitFullscreen:(NSWindow *)window {
+    id observer = objc_getAssociatedObject(window, kFullscreenExitObserverKey);
+    if (observer) {
+        [[NSNotificationCenter defaultCenter] removeObserver:observer];
+    }
+
+    NSNumber *pendingWidgetMode = objc_getAssociatedObject(window, kPendingWidgetModeKey);
+    NSNumber *pendingAnimation = objc_getAssociatedObject(window, kPendingAnimationKey);
+
+    objc_setAssociatedObject(window, kFullscreenExitObserverKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(window, kIsExitingFullscreenKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(window, kPendingWidgetModeKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    objc_setAssociatedObject(window, kPendingAnimationKey, nil, OBJC_ASSOCIATION_ASSIGN);
+
+    if (!pendingWidgetMode) {
+        return;
+    }
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self applyWidgetMode:pendingWidgetMode.boolValue
+                     toWindow:window
+                     animated:pendingAnimation.boolValue];
+    });
 }
 
 #pragma mark - Private: Apply Widget Mode
