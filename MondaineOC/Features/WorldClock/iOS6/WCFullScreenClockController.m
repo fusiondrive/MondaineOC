@@ -221,7 +221,20 @@
                                                      ts.height + topInset + 30.0);
 }
 
-- (void)backTapped { if (self.onBack) self.onBack(); }
+- (void)backTapped {
+    // 点击返回：返回控件立即随画面缩小一起淡出消失（不再跟着视图缩成小胶囊）。
+    [self hideBackTabImmediately];
+    if (self.onBack) self.onBack();
+}
+
+- (void)hideBackTabImmediately {
+    if (self.pendingFade) { dispatch_block_cancel(self.pendingFade); self.pendingFade = nil; }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.16;
+        ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        self.backTab.animator.alphaValue = 0.0;
+    } completionHandler:^{ self.backTab.hidden = YES; }];
+}
 
 #pragma mark - 返回箭头 3 秒淡出（仅热区/点击/Esc 唤醒）
 

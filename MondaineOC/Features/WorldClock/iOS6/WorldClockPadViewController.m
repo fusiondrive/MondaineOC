@@ -35,6 +35,7 @@
 @property (nonatomic, strong) WCMapView *map;
 @property (nonatomic, strong) WCFullScreenClockController *fullScreen;
 @property (nonatomic, strong) WCEditPopover *editPopover;
+@property (nonatomic, assign) NSRect fullScreenSourceRect;   // 记录被点单元位置，用于返回缩回
 @end
 
 @implementation WorldClockPadViewController
@@ -77,8 +78,8 @@
         weakSelf.pageControl.currentPage = cur;
         weakSelf.pageControl.hidden = (total <= 1);
     };
-    // 点击真实城市 → 进入冻结的全屏时钟；点击 Add 占位 → 添加城市。
-    self.strip.onSelectCity = ^(WCCity *city) { [weakSelf openFullScreenForCity:city]; };
+    // 点击真实城市 → 从被点单元放大进入全屏；点击 Add 占位 → 添加城市。
+    self.strip.onSelectCity = ^(WCCity *city, NSView *sourceCell) { [weakSelf openFullScreenForCity:city fromView:sourceCell]; };
     self.strip.onAddTapped = ^{ [weakSelf presentAddCity]; };
 
     [self loadCities];
@@ -170,23 +171,57 @@
 
 #pragma mark - 进入冻结的全屏时钟（替换 contentViewController，返回恢复）
 
-- (void)openFullScreenForCity:(WCCity *)city {
+- (void)openFullScreenForCity:(WCCity *)city fromView:(NSView *)sourceView {
     NSWindow *win = self.view.window;
     if (!win || self.fullScreen) return;
     NSViewController *previous = win.contentViewController;   // 主页面 controller（返回时状态保留）
     WCFullScreenClockController *fs = [[WCFullScreenClockController alloc] initWithCity:city];
+    [fs loadViewIfNeeded];                                    // 触发 viewDidLoad：确定该城市昼夜外观
+
+    // 目标为夜间(黑底)时用浅色面纱做“白→黑”渐变；白天与主页同为浅色则无需面纱。
+    NSAppearance *ap = fs.view.appearance ?: fs.view.effectiveAppearance;
+    BOOL night = [[ap bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]]
+                     isEqualToString:NSAppearanceNameDarkAqua];
+    NSColor *veil = night ? [NSColor colorWithWhite:0.92 alpha:1.0] : nil;
+
+    // 被点单元在主页(win.contentView)坐标系里的矩形——放大/缩回的锚点。
+    NSView *host = win.contentView;
+    NSRect src = [sourceView convertRect:sourceView.bounds toView:host];
+    self.fullScreenSourceRect = src;
+    sourceView.hidden = YES;   // 放大期间隐藏原单元，避免与叠加层重影（衔接更干净）
+
     __weak typeof(self) weakSelf = self;
+    __weak NSView *weakSource = sourceView;
     fs.onBack = ^{
         NSWindow *w = weakSelf.view.window ?: win;
         WCFullScreenClockController *cur = weakSelf.fullScreen;
         weakSelf.fullScreen = nil;
-        // 进出同一路径：全屏淡出 → 换回主页面并淡入（不透明容器用纯透明度，避免暴露窗口背板）。
-        [WCMotion crossfadeOut:cur.view completion:^{
-            if (previous) { w.contentViewController = previous; [WCMotion crossfadeIn:previous.view]; }
-        }];
+        NSRect back = weakSelf.fullScreenSourceRect;
+        NSView *full = cur.view;
+        weakSource.hidden = NO;   // 主页恢复时露出原单元，供叠加层缩回其位置
+        // 同一事务内完成「换回主页面 + 立即把全屏视图重叠到最上层」，
+        // 避免中间渲染出“主页单独一帧”造成的闪跳（衔接更稳）。
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        if (previous) w.contentViewController = previous;
+        NSView *host2 = w.contentView;
+        full.frame = host2.bounds;
+        [host2 addSubview:full positioned:NSWindowAbove relativeTo:nil];
+        [CATransaction commit];
+        // 缩回被点单元位置（返回控件已在 backTapped 里同步淡出消失）。
+        [WCMotion zoomCollapseView:full toRect:back veilColor:veil
+                        completion:^{ [full removeFromSuperview]; }];
     };
-    win.contentViewController = fs;
-    [WCMotion crossfadeIn:fs.view];
+
+    // 叠加在主页之上，从单元位置放大铺满；完成后在关闭隐式动画的事务里无缝接管。
+    [host addSubview:fs.view positioned:NSWindowAbove relativeTo:nil];
+    [WCMotion zoomExpandView:fs.view toRect:host.bounds fromRect:src veilColor:veil
+                  completion:^{
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        win.contentViewController = fs;   // fs.view 已铺满，frame 不变 → 无缝接管
+        [CATransaction commit];
+    }];
     self.fullScreen = fs;
 }
 

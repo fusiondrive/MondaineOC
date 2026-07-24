@@ -145,7 +145,8 @@
         if (i < n) {
             WCCity *city = self.cities[i];
             cell.addSlot = NO; cell.city = city;
-            cell.onTap = ^{ if (weakSelf.onSelectCity) weakSelf.onSelectCity(city); };
+            __weak WCClockCell *weakCell = cell;
+            cell.onTap = ^{ if (weakSelf.onSelectCity) weakSelf.onSelectCity(city, weakCell); };
         } else {
             cell.addSlot = YES;
             cell.onTap = ^{ if (weakSelf.onAddTapped) weakSelf.onAddTapped(); };

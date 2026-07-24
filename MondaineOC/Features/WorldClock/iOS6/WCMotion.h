@@ -42,6 +42,23 @@ NS_ASSUME_NONNULL_BEGIN
 /// 单个 CALayer 的“弹一下”（当前页圆点切换）。
 + (void)popLayer:(CALayer *)layer;
 
+#pragma mark - iOS 6 式“单元放大进入 / 缩回退出”全屏转场
+
+/// 把 incoming 从 fromRect 放大铺满 host（模拟原版：小方块从原位放大至全屏）。
+/// veilColor 为初始覆盖色（主页浅色），随放大淡出——目标为夜间(黑底)时即呈现白→黑渐变。
+/// 动画期间 incoming 作为叠加层置于主页之上；完成回调里再做真正的 contentViewController 交换。
++ (void)zoomExpandView:(NSView *)incoming
+                toRect:(NSRect)targetRect
+             fromRect:(NSRect)fromRect
+            veilColor:(nullable NSColor *)veilColor
+           completion:(nullable void (^)(void))completion;
+
+/// 反向：incoming 从满屏缩回 toRect（回到被点单元位置），并淡出，完成后回调移除。
++ (void)zoomCollapseView:(NSView *)incoming
+                  toRect:(NSRect)targetRect
+               veilColor:(nullable NSColor *)veilColor
+              completion:(nullable void (^)(void))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END

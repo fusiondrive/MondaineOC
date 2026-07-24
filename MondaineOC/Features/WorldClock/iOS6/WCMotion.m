@@ -136,4 +136,69 @@
     [layer addAnimation:a forKey:@"wc.pop"];
 }
 
+#pragma mark - 单元放大 / 缩回 全屏转场
+
++ (NSView *)veilFor:(NSView *)incoming color:(NSColor *)color startAlpha:(CGFloat)a {
+    if (!color) return nil;
+    NSView *veil = [[NSView alloc] initWithFrame:incoming.bounds];
+    veil.wantsLayer = YES;
+    veil.layer.backgroundColor = color.CGColor;
+    veil.alphaValue = a;
+    veil.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;   // 随放大/缩回一起变形
+    [incoming addSubview:veil positioned:NSWindowAbove relativeTo:nil];
+    return veil;
+}
+
++ (void)zoomExpandView:(NSView *)incoming
+                toRect:(NSRect)targetRect
+              fromRect:(NSRect)fromRect
+             veilColor:(NSColor *)veilColor
+            completion:(void (^)(void))completion {
+    incoming.wantsLayer = YES;
+    incoming.frame = fromRect;                                   // 起始 = 被点单元位置/大小
+    NSView *veil = [self veilFor:incoming color:veilColor startAlpha:1.0];
+
+    if ([self reduceMotion]) {
+        incoming.frame = targetRect;
+        [veil removeFromSuperview];
+        if (completion) completion();
+        return;
+    }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.42;
+        ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        ctx.allowsImplicitAnimation = YES;
+        incoming.animator.frame = targetRect;                   // 放大铺满
+        veil.animator.alphaValue = 0.0;                         // 浅色面纱前段快速淡出（露出表盘/真实底色）
+    } completionHandler:^{
+        [veil removeFromSuperview];
+        if (completion) completion();
+    }];
+}
+
++ (void)zoomCollapseView:(NSView *)incoming
+                  toRect:(NSRect)targetRect
+               veilColor:(NSColor *)veilColor
+              completion:(void (^)(void))completion {
+    incoming.wantsLayer = YES;
+    NSView *veil = [self veilFor:incoming color:veilColor startAlpha:0.0];
+
+    if ([self reduceMotion]) {
+        incoming.frame = targetRect;
+        [veil removeFromSuperview];
+        if (completion) completion();
+        return;
+    }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.34;
+        ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+        ctx.allowsImplicitAnimation = YES;
+        incoming.animator.frame = targetRect;                   // 缩回单元位置
+        veil.animator.alphaValue = 1.0;                         // 浅色面纱淡入（黑→白反向）
+    } completionHandler:^{
+        [veil removeFromSuperview];
+        if (completion) completion();
+    }];
+}
+
 @end
