@@ -1,0 +1,63 @@
+name: MondaineWidgets
+options:
+  bundleIdPrefix: com.stevewang
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    CODE_SIGN_STYLE: Automatic
+targets:
+  MondaineWidgets:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Mondaine
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    dependencies:
+      - target: MondaineClockWidget
+        embed: true
+  MondaineClockWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+        excludes: [Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stevewang.MondaineWidgets.ClockWidget
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Mondaine Clock
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  MondaineWidgetsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: MondaineWidgets
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MondaineWidgets:
+    build:
+      targets:
+        MondaineWidgets: all
+    test:
+      targets: [MondaineWidgetsTests]

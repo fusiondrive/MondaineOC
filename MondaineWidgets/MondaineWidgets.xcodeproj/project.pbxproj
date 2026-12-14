@@ -1,0 +1,570 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00C45B8BF9E5AD851A342078 /* ClockModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBDDB9E232F943E4F7836CDC /* ClockModel.swift */; };
+		0EA88DDBE360773D954D24DF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F34DBD9D26EC8F69DBA47995 /* Assets.xcassets */; };
+		33A52FD424D38470336F4B6D /* MondaineClockWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10B983D46D20D48669E9DAFF /* MondaineClockWidget.swift */; };
+		4B6DA30EFCCDCA952E73A762 /* ClockModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBDDB9E232F943E4F7836CDC /* ClockModel.swift */; };
+		51E41C5327DA0A3F3E2E40BA /* ClockConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B73EE92C203D920663260B /* ClockConfiguration.swift */; };
+		644D6AE921AE67657715EC18 /* ClockConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B73EE92C203D920663260B /* ClockConfiguration.swift */; };
+		8B2F1532113EE7DE26550F24 /* AnalogClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957A682D51F6256E4E1B54F8 /* AnalogClock.swift */; };
+		8D9E128DAFA3D32FFC9DDA34 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3756231F1102824BD4E7C1FD /* Assets.xcassets */; };
+		9333005551C0A578C615C9CF /* MondaineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5E0822F28C70EA253C76D7 /* MondaineApp.swift */; };
+		AD26C307E80A69A254E4DCD2 /* AnalogClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957A682D51F6256E4E1B54F8 /* AnalogClock.swift */; };
+		AF980980AC457818A1D03E98 /* ClockModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E866B70C60BA50D342AB8A /* ClockModelTests.swift */; };
+		BDDE557922A94ADDFACFCF77 /* MondaineClockWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 136FDDB0A0795270873E0BCE /* MondaineClockWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E7718A6182A76E022E368DDA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FB34EF93AB6D2EE5DE564CD5 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		304581F4D43C41CB943E3E08 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CDA693A42420AC9376C6A0AC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6746834DBBCD4586331A86C;
+			remoteInfo = MondaineWidgets;
+		};
+		E1F2A67A3DB19FBBFD6D2926 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CDA693A42420AC9376C6A0AC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC2BF09BDC900B8637AB6B7B;
+			remoteInfo = MondaineClockWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		2451B2F21D320A24E71ECA6B /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BDDE557922A94ADDFACFCF77 /* MondaineClockWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		10B983D46D20D48669E9DAFF /* MondaineClockWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MondaineClockWidget.swift; sourceTree = "<group>"; };
+		136FDDB0A0795270873E0BCE /* MondaineClockWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MondaineClockWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		16E866B70C60BA50D342AB8A /* ClockModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockModelTests.swift; sourceTree = "<group>"; };
+		3756231F1102824BD4E7C1FD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5B5E0822F28C70EA253C76D7 /* MondaineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MondaineApp.swift; sourceTree = "<group>"; };
+		63F953A1D38CDA1FF3E788BE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		857D9738AB7E9D3B5B246A96 /* MondaineWidgetsTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MondaineWidgetsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		94FAE2513D405189E2C7588E /* MondaineWidgets.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MondaineWidgets.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		957A682D51F6256E4E1B54F8 /* AnalogClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalogClock.swift; sourceTree = "<group>"; };
+		DEF78AC8367947AEB9232878 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		E1B73EE92C203D920663260B /* ClockConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockConfiguration.swift; sourceTree = "<group>"; };
+		F34DBD9D26EC8F69DBA47995 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FB34EF93AB6D2EE5DE564CD5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FBDDB9E232F943E4F7836CDC /* ClockModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockModel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		3E2D5BF49610B5DA2D2EC1F5 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				957A682D51F6256E4E1B54F8 /* AnalogClock.swift */,
+				FB34EF93AB6D2EE5DE564CD5 /* Assets.xcassets */,
+				E1B73EE92C203D920663260B /* ClockConfiguration.swift */,
+				FBDDB9E232F943E4F7836CDC /* ClockModel.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		6D02CAD9EF5BEFF95D80D730 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				3756231F1102824BD4E7C1FD /* Assets.xcassets */,
+				63F953A1D38CDA1FF3E788BE /* Info.plist */,
+				5B5E0822F28C70EA253C76D7 /* MondaineApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		80CC5496D05E6B59439F8256 = {
+			isa = PBXGroup;
+			children = (
+				6D02CAD9EF5BEFF95D80D730 /* App */,
+				3E2D5BF49610B5DA2D2EC1F5 /* Shared */,
+				CB704DB9AC56DF53923E68F7 /* Tests */,
+				9A763805E155C54008EB5D36 /* Widget */,
+				D678CA1B1D103F089454BEC3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9A763805E155C54008EB5D36 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				F34DBD9D26EC8F69DBA47995 /* Assets.xcassets */,
+				DEF78AC8367947AEB9232878 /* Info.plist */,
+				10B983D46D20D48669E9DAFF /* MondaineClockWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		CB704DB9AC56DF53923E68F7 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				16E866B70C60BA50D342AB8A /* ClockModelTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		D678CA1B1D103F089454BEC3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				136FDDB0A0795270873E0BCE /* MondaineClockWidget.appex */,
+				94FAE2513D405189E2C7588E /* MondaineWidgets.app */,
+				857D9738AB7E9D3B5B246A96 /* MondaineWidgetsTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C6746834DBBCD4586331A86C /* MondaineWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 98A7A295E895B56A458A7196 /* Build configuration list for PBXNativeTarget "MondaineWidgets" */;
+			buildPhases = (
+				5ECB0D4B4A4E8558BB898253 /* Sources */,
+				CCB094E24EBF938EA4285A39 /* Resources */,
+				2451B2F21D320A24E71ECA6B /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CEFFEBE5CC3F7FE039B3792C /* PBXTargetDependency */,
+			);
+			name = MondaineWidgets;
+			packageProductDependencies = (
+			);
+			productName = MondaineWidgets;
+			productReference = 94FAE2513D405189E2C7588E /* MondaineWidgets.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CC2BF09BDC900B8637AB6B7B /* MondaineClockWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4DFAFC537336D5C6BB2F0F67 /* Build configuration list for PBXNativeTarget "MondaineClockWidget" */;
+			buildPhases = (
+				FAA72BEBE94405E174ED658B /* Sources */,
+				F94E976CAF65706A7EB7CA6E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MondaineClockWidget;
+			packageProductDependencies = (
+			);
+			productName = MondaineClockWidget;
+			productReference = 136FDDB0A0795270873E0BCE /* MondaineClockWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E06F6C1A8B49322AC121F651 /* MondaineWidgetsTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 985CDBF559925D00AAAED06C /* Build configuration list for PBXNativeTarget "MondaineWidgetsTests" */;
+			buildPhases = (
+				E8DBD0CD1D3AD9085810EB28 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E92DD4169A497803C88DCD1F /* PBXTargetDependency */,
+			);
+			name = MondaineWidgetsTests;
+			packageProductDependencies = (
+			);
+			productName = MondaineWidgetsTests;
+			productReference = 857D9738AB7E9D3B5B246A96 /* MondaineWidgetsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CDA693A42420AC9376C6A0AC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					C6746834DBBCD4586331A86C = {
+						ProvisioningStyle = Automatic;
+					};
+					CC2BF09BDC900B8637AB6B7B = {
+						ProvisioningStyle = Automatic;
+					};
+					E06F6C1A8B49322AC121F651 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = F491E955BB0AD991725E637F /* Build configuration list for PBXProject "MondaineWidgets" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 80CC5496D05E6B59439F8256;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D678CA1B1D103F089454BEC3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C6746834DBBCD4586331A86C /* MondaineWidgets */,
+				CC2BF09BDC900B8637AB6B7B /* MondaineClockWidget */,
+				E06F6C1A8B49322AC121F651 /* MondaineWidgetsTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CCB094E24EBF938EA4285A39 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8D9E128DAFA3D32FFC9DDA34 /* Assets.xcassets in Resources */,
+				E7718A6182A76E022E368DDA /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F94E976CAF65706A7EB7CA6E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0EA88DDBE360773D954D24DF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5ECB0D4B4A4E8558BB898253 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B2F1532113EE7DE26550F24 /* AnalogClock.swift in Sources */,
+				51E41C5327DA0A3F3E2E40BA /* ClockConfiguration.swift in Sources */,
+				4B6DA30EFCCDCA952E73A762 /* ClockModel.swift in Sources */,
+				9333005551C0A578C615C9CF /* MondaineApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E8DBD0CD1D3AD9085810EB28 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF980980AC457818A1D03E98 /* ClockModelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FAA72BEBE94405E174ED658B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD26C307E80A69A254E4DCD2 /* AnalogClock.swift in Sources */,
+				644D6AE921AE67657715EC18 /* ClockConfiguration.swift in Sources */,
+				00C45B8BF9E5AD851A342078 /* ClockModel.swift in Sources */,
+				33A52FD424D38470336F4B6D /* MondaineClockWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CEFFEBE5CC3F7FE039B3792C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC2BF09BDC900B8637AB6B7B /* MondaineClockWidget */;
+			targetProxy = E1F2A67A3DB19FBBFD6D2926 /* PBXContainerItemProxy */;
+		};
+		E92DD4169A497803C88DCD1F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C6746834DBBCD4586331A86C /* MondaineWidgets */;
+			targetProxy = 304581F4D43C41CB943E3E08 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		13B7C77AD89BE78CFC86E75C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgetsTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MondaineWidgets.app/MondaineWidgets";
+			};
+			name = Release;
+		};
+		7F539359CD9E4BA98F24A971 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		983E6FE5B997EDE0D31E231D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9A6E0092E95ADA57F7D9D32E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A4BB09A481CF402548C06D68 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgetsTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MondaineWidgets.app/MondaineWidgets";
+			};
+			name = Debug;
+		};
+		B0DCF687CCD0014AEB4DBB3C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgets.ClockWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F4007A43B52D08E3A7A502BE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgets.ClockWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F6817A85F050396F6ACDEBDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stevewang.MondaineWidgets;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4DFAFC537336D5C6BB2F0F67 /* Build configuration list for PBXNativeTarget "MondaineClockWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F4007A43B52D08E3A7A502BE /* Debug */,
+				B0DCF687CCD0014AEB4DBB3C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		985CDBF559925D00AAAED06C /* Build configuration list for PBXNativeTarget "MondaineWidgetsTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A4BB09A481CF402548C06D68 /* Debug */,
+				13B7C77AD89BE78CFC86E75C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		98A7A295E895B56A458A7196 /* Build configuration list for PBXNativeTarget "MondaineWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A6E0092E95ADA57F7D9D32E /* Debug */,
+				F6817A85F050396F6ACDEBDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F491E955BB0AD991725E637F /* Build configuration list for PBXProject "MondaineWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7F539359CD9E4BA98F24A971 /* Debug */,
+				983E6FE5B997EDE0D31E231D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = CDA693A42420AC9376C6A0AC /* Project object */;
+}
