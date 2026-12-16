@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF402E154ECC002B96B8 /* LICENSE.txt */; };
 		AAB4DF442E154FBB002B96B8 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF432E154FAD002B96B8 /* README.md */; };
-		AAB4DF462E1551A4002B96B8 /* preview in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF452E1551A4002B96B8 /* preview */; };
 		CC0A00012F0000000000000E /* MondaineClockWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC0A00012F00000000000002 /* MondaineClockWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -41,7 +40,6 @@
 		AA54438C2E11589A00023506 /* MondaineOC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MondaineOC.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAB4DF402E154ECC002B96B8 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 		AAB4DF432E154FAD002B96B8 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		AAB4DF452E1551A4002B96B8 /* preview */ = {isa = PBXFileReference; lastKnownFileType = file; path = preview; sourceTree = "<group>"; };
 		CC0A00012F00000000000002 /* MondaineClockWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MondaineClockWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -134,7 +132,6 @@
 		AA5443832E11589A00023506 = {
 			isa = PBXGroup;
 			children = (
-				AAB4DF452E1551A4002B96B8 /* preview */,
 				AAB4DF402E154ECC002B96B8 /* LICENSE.txt */,
 				AAB4DF432E154FAD002B96B8 /* README.md */,
 				AA54438E2E11589A00023506 /* MondaineOC */,
@@ -249,7 +246,6 @@
 			files = (
 				AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */,
 				AAB4DF442E154FBB002B96B8 /* README.md in Resources */,
-				AAB4DF462E1551A4002B96B8 /* preview in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
