@@ -1,0 +1,30 @@
+Command:
+xcodebuild -project MondaineWidgets.xcodeproj -scheme MondaineWidgets -destination "platform=iOS Simulator,id=5146D976-A66F-4FF3-B70B-264751173CB6" -derivedDataPath /tmp/MondaineWidgets-build CODE_SIGNING_ALLOWED=NO test
+
+Test Suite 'All tests' started at 2026-10-20 20:33:27.927.
+Test Suite 'MondaineWidgetsTests.xctest' started at 2026-10-20 20:33:27.927.
+Test Suite 'ClockModelTests' started at 2026-10-20 20:33:27.927.
+Test Case '-[MondaineWidgetsTests.ClockModelTests testAnglesAtThreeThirty]' started.
+Test Case '-[MondaineWidgetsTests.ClockModelTests testAnglesAtThreeThirty]' passed (0.002 seconds).
+Test Case '-[MondaineWidgetsTests.ClockModelTests testInvalidCityFallsBackToLocal]' started.
+Test Case '-[MondaineWidgetsTests.ClockModelTests testInvalidCityFallsBackToLocal]' passed (0.001 seconds).
+Test Case '-[MondaineWidgetsTests.ClockModelTests testScheduleCrossesDSTWithAbsoluteMinutes]' started.
+Test Case '-[MondaineWidgetsTests.ClockModelTests testScheduleCrossesDSTWithAbsoluteMinutes]' passed (0.001 seconds).
+Test Case '-[MondaineWidgetsTests.ClockModelTests testZoneConversion]' started.
+Test Case '-[MondaineWidgetsTests.ClockModelTests testZoneConversion]' passed (0.001 seconds).
+Test Suite 'ClockModelTests' passed at 2026-10-20 20:33:27.936.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.009) seconds
+Test Suite 'MondaineWidgetsTests.xctest' passed at 2026-10-20 20:33:27.936.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.009) seconds
+Test Suite 'All tests' passed at 2026-10-20 20:33:27.937.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.010) seconds
+2026-10-20 20:33:28.272 xcodebuild[63610:1503607] [MT] IDETestOperationsObserverDebug: 13.466 elapsed -- Testing started completed.
+2026-10-20 20:33:28.272 xcodebuild[63610:1503607] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-20 20:33:28.272 xcodebuild[63610:1503607] [MT] IDETestOperationsObserverDebug: 13.467 sec, +13.466 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/MondaineWidgets-build/Logs/Test/Test-MondaineWidgets-2026.10.20_8-33-09--0400.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

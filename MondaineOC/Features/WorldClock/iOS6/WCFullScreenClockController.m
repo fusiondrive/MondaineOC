@@ -12,6 +12,9 @@
 #import "WCMotion.h"
 #import "ClockView.h"
 #import "WCCity.h"
+#import "AppState.h"
+#import "WCGlass.h"
+#import "WCWorldClockMetrics.h"
 #import <QuartzCore/QuartzCore.h>
 
 #pragma mark - Liquid Glass 返回控件（macOS 26 NSGlassEffectView；旧系统回退 NSVisualEffectView）
@@ -103,11 +106,15 @@
 @property (nonatomic, copy) void (^onEscape)(void);
 @property (nonatomic, assign) NSRect hotzone;
 @property (nonatomic, strong) NSImage *backgroundImage;
+@property (nonatomic, strong) NSColor *solidColor;     // 非 nil：纯色底（Glass）
+@property (nonatomic, assign) BOOL backdropHidden;     // 转场快照期间不画底
 @end
 @implementation WCFSRootView
 - (BOOL)isFlipped { return YES; }
-- (BOOL)isOpaque { return YES; }
+- (BOOL)isOpaque { return !self.backdropHidden; }
 - (void)drawRect:(NSRect)dirtyRect {
+    if (self.backdropHidden) return;
+    if (self.solidColor) { [self.solidColor setFill]; NSRectFill(dirtyRect); return; }
     // Draw synchronously during live resize.  A CALayer contents image is
     // committed a frame later and briefly exposed the window's white backing.
     NSAppearanceName appearanceName = [self.effectiveAppearance
@@ -173,7 +180,7 @@
     WCFSRootView *root = [[WCFSRootView alloc] initWithFrame:NSMakeRect(0,0,1024,768)];
     // Keep the underlay AppKit-drawn rather than layer-backed so live-resize
     // cannot reveal a white frame before Core Animation catches up.
-    root.backgroundImage = [NSImage imageNamed:@"BG"];
+    if (!WCUseGlassStyle()) root.backgroundImage = [NSImage imageNamed:@"fs_bg_land"];  // iOS6 原版全屏底（实时缩放兜底）
     self.view = root;
 }
 
@@ -193,9 +200,20 @@
     NSAppearanceName appearanceName = [self.view.effectiveAppearance
         bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
     BOOL dark = [appearanceName isEqualToString:NSAppearanceNameDarkAqua];
-    self.resizeBackingColor = dark
-        ? [NSColor colorWithWhite:0.10 alpha:1.0]
-        : [NSColor colorWithWhite:0.86 alpha:1.0];
+    if (WCUseGlassStyle()) {
+        // 纯色底：夜间与主页同色（转场无缝）；白天为同色系（地图蓝灰）的中灰 ≈#B2B5B7，
+        // 比白色表盘明显低一档，表盘为主、背景退后（浅灰底会与白表盘混成一片）。
+        self.resizeBackingColor = dark
+            ? [kWCColorMapBase blendedColorWithFraction:kWCMapDimAlpha ofColor:NSColor.blackColor]
+            : [kWCColorMapBase blendedColorWithFraction:0.58 ofColor:NSColor.whiteColor];
+        self.clock.hidesBackground = YES;
+        self.clock.flatTextStyle = YES;          // 纯色底不用 iOS 6 浮雕字高光
+        ((WCFSRootView *)self.view).solidColor = self.resizeBackingColor;
+    } else {
+        self.resizeBackingColor = dark
+            ? [NSColor colorWithWhite:0.10 alpha:1.0]
+            : [NSColor colorWithWhite:0.86 alpha:1.0];
+    }
     self.clock.layer.backgroundColor = self.resizeBackingColor.CGColor;
     [self.view addSubview:self.clock];
 
@@ -208,24 +226,77 @@
     __weak typeof(self) weakSelf = self;
     root.onHotzoneActivity = ^{ [weakSelf showBackAndScheduleFade]; };
     root.onEscape = ^{ [weakSelf showBackAndScheduleFade]; };
+
+    // 进入/退出小组件模式时切换返回按钮可见性。
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(widgetModeDidChange:)
+                                                 name:AppStateWidgetModeDidChangeNotification
+                                               object:nil];
+}
+
+- (void)widgetModeDidChange:(NSNotification *)note {
+    if ([AppState sharedState].isWidgetMode) {
+        [self hideBackTabImmediately];      // 小组件模式：立即隐藏返回按钮
+    } else {
+        [self showBackAndScheduleFade];     // 退出小组件：恢复常规显示+3s淡出
+    }
 }
 
 - (void)viewDidLayout {
     [super viewDidLayout];
     CGSize ts = [WCBackTab sizeForTitle:@"World Clock"];
     const CGFloat leftInset = 12.0;
-    const CGFloat topInset = 12.0;
+    // 内容延伸到透明标题栏下时（Glass 外壳）safeAreaInsets.top > 0：返回控件让开红绿灯；原版外壳为 0，不变。
+    const CGFloat topInset = 12.0 + self.view.safeAreaInsets.top;
     self.backTab.frame = CGRectMake(leftInset, topInset, ts.width, ts.height);
     ((WCFSRootView *)self.view).hotzone = CGRectMake(0.0, 0.0,
                                                      ts.width + leftInset + 30.0,
                                                      ts.height + topInset + 30.0);
 }
 
-- (void)backTapped { if (self.onBack) self.onBack(); }
+- (void)backTapped {
+    // 点击返回：返回控件立即随画面缩小一起淡出消失（不再跟着视图缩成小胶囊）。
+    [self hideBackTabImmediately];
+    if (self.onBack) self.onBack();
+}
+
+- (void)hideBackTabImmediately {
+    if (self.pendingFade) { dispatch_block_cancel(self.pendingFade); self.pendingFade = nil; }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.16;
+        ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        self.backTab.animator.alphaValue = 0.0;
+    } completionHandler:^{ self.backTab.hidden = YES; }];
+}
+
+#pragma mark - 转场底色分层
+
+- (void)setSecondHandSnapshotDate:(NSDate *)date { [self.clock setSecondHandSnapshotDate:date]; }
+
+- (BOOL)usesSolidBackdrop { return WCUseGlassStyle(); }
+
+- (void)setBackdropHidden:(BOOL)hidden {
+    _backdropHidden = hidden;
+    WCFSRootView *root = (WCFSRootView *)self.view;
+    root.backdropHidden = hidden;
+    // 返回控件不进快照（否则会被一起缩放）；转场结束后由 viewDidAppear 的 showBackAndScheduleFade 淡入。
+    if (hidden) self.backTab.alphaValue = 0.0;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.clock.layer.backgroundColor = hidden ? NSColor.clearColor.CGColor : self.resizeBackingColor.CGColor;
+    [CATransaction commit];
+    [root setNeedsDisplay:YES];
+}
 
 #pragma mark - 返回箭头 3 秒淡出（仅热区/点击/Esc 唤醒）
 
 - (void)showBackAndScheduleFade {
+    // 小组件模式下不显示 World Clock 返回按钮。
+    if ([AppState sharedState].isWidgetMode) {
+        if (self.pendingFade) { dispatch_block_cancel(self.pendingFade); self.pendingFade = nil; }
+        self.backTab.hidden = YES;
+        return;
+    }
     if (self.pendingFade) { dispatch_block_cancel(self.pendingFade); self.pendingFade = nil; }
     NSUInteger generation = ++self.visibilityGeneration;
     BOOL wasHidden = self.backTab.hidden;
@@ -276,6 +347,9 @@
     [self.view addTrackingArea:self.tracking];
 }
 
-- (void)dealloc { if (self.pendingFade) dispatch_block_cancel(self.pendingFade); }
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    if (self.pendingFade) dispatch_block_cancel(self.pendingFade);
+}
 
 @end

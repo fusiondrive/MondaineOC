@@ -5,6 +5,7 @@
 
 #import "WindowStyleManager.h"
 #import "AppState.h"
+#import "WCGlass.h"
 #import <objc/runtime.h>
 
 static const NSWindowStyleMask kNormalStyleMask =
@@ -165,8 +166,19 @@ static void *kIsExitingFullscreenKey = &kIsExitingFullscreenKey;
 /// Restores the window to its standard titled, opaque, normal-level state.
 + (void)_applyNormalModeToWindow:(NSWindow *)window {
     window.styleMask = kNormalStyleMask;
+    if (WCUseGlassStyle()) {
+        // Liquid Glass：内容延伸到标题栏下，标题栏透明、隐藏窗口标题（页内有大标题）。
+        window.styleMask |= NSWindowStyleMaskFullSizeContentView;
+        window.titlebarAppearsTransparent = YES;
+        window.titleVisibility = NSWindowTitleHidden;
+    }
 
     window.backgroundColor = NSColor.windowBackgroundColor;
+    if (WCUseGlassStyle()) {
+        // Glass 主页是深色底：窗口底色与之一致，转场/重排时未绘制的帧不会闪浅灰。
+        NSColor *mapBase = [NSColor colorWithSRGBRed:0x3F/255.0 green:0x45/255.0 blue:0x4A/255.0 alpha:1.0];   // kWCColorMapBase
+        window.backgroundColor = [mapBase blendedColorWithFraction:0.12 ofColor:NSColor.blackColor];          // 同主页底色
+    }
     window.opaque = YES;
     window.hasShadow = YES;
 

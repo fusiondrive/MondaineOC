@@ -9,14 +9,38 @@
 /* Begin PBXBuildFile section */
 		AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF402E154ECC002B96B8 /* LICENSE.txt */; };
 		AAB4DF442E154FBB002B96B8 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF432E154FAD002B96B8 /* README.md */; };
-		AAB4DF462E1551A4002B96B8 /* preview in Resources */ = {isa = PBXBuildFile; fileRef = AAB4DF452E1551A4002B96B8 /* preview */; };
+		CC0A00012F0000000000000E /* MondaineClockWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC0A00012F00000000000002 /* MondaineClockWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CC0A00012F0000000000000F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA5443842E11589A00023506 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC0A00012F00000000000001;
+			remoteInfo = MondaineClockWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CC0A00012F0000000000000D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CC0A00012F0000000000000E /* MondaineClockWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AA54438C2E11589A00023506 /* MondaineOC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MondaineOC.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAB4DF402E154ECC002B96B8 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 		AAB4DF432E154FAD002B96B8 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
-		AAB4DF452E1551A4002B96B8 /* preview */ = {isa = PBXFileReference; lastKnownFileType = file; path = preview; sourceTree = "<group>"; };
+		CC0A00012F00000000000002 /* MondaineClockWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MondaineClockWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -26,6 +50,27 @@
 				Info.plist,
 			);
 			target = AA54438B2E11589A00023506 /* MondaineOC */;
+		};
+		CC0A00012F00000000000005 /* Exceptions for "MondaineWidgets/Widget" folder in "MondaineClockWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CC0A00012F00000000000001 /* MondaineClockWidget */;
+		};
+		CC0A00012F00000000000006 /* Exceptions for "MondaineWidgets/Shared" folder in "MondaineClockWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+			);
+			target = CC0A00012F00000000000001 /* MondaineClockWidget */;
+		};
+		CC0A00012F00000000000012 /* Exceptions for "MondaineOCWidget" folder in "MondaineClockWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CC0A00012F00000000000001 /* MondaineClockWidget */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -38,10 +83,43 @@
 			path = MondaineOC;
 			sourceTree = "<group>";
 		};
+		CC0A00012F00000000000003 /* Widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CC0A00012F00000000000005 /* Exceptions for "MondaineWidgets/Widget" folder in "MondaineClockWidget" target */,
+			);
+			name = Widget;
+			path = MondaineWidgets/Widget;
+			sourceTree = "<group>";
+		};
+		CC0A00012F00000000000004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CC0A00012F00000000000006 /* Exceptions for "MondaineWidgets/Shared" folder in "MondaineClockWidget" target */,
+			);
+			name = Shared;
+			path = MondaineWidgets/Shared;
+			sourceTree = "<group>";
+		};
+		CC0A00012F00000000000011 /* MondaineOCWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CC0A00012F00000000000012 /* Exceptions for "MondaineOCWidget" folder in "MondaineClockWidget" target */,
+			);
+			path = MondaineOCWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		AA5443892E11589A00023506 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0A00012F00000000000008 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -54,10 +132,12 @@
 		AA5443832E11589A00023506 = {
 			isa = PBXGroup;
 			children = (
-				AAB4DF452E1551A4002B96B8 /* preview */,
 				AAB4DF402E154ECC002B96B8 /* LICENSE.txt */,
 				AAB4DF432E154FAD002B96B8 /* README.md */,
 				AA54438E2E11589A00023506 /* MondaineOC */,
+				CC0A00012F00000000000011 /* MondaineOCWidget */,
+				CC0A00012F00000000000003 /* Widget */,
+				CC0A00012F00000000000004 /* Shared */,
 				AA54438D2E11589A00023506 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +146,7 @@
 			isa = PBXGroup;
 			children = (
 				AA54438C2E11589A00023506 /* MondaineOC.app */,
+				CC0A00012F00000000000002 /* MondaineClockWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -80,10 +161,12 @@
 				AA5443882E11589A00023506 /* Sources */,
 				AA5443892E11589A00023506 /* Frameworks */,
 				AA54438A2E11589A00023506 /* Resources */,
+				CC0A00012F0000000000000D /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CC0A00012F00000000000010 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA54438E2E11589A00023506 /* MondaineOC */,
@@ -94,6 +177,30 @@
 			productName = MondaineOC;
 			productReference = AA54438C2E11589A00023506 /* MondaineOC.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CC0A00012F00000000000001 /* MondaineClockWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0A00012F0000000000000A /* Build configuration list for PBXNativeTarget "MondaineClockWidget" */;
+			buildPhases = (
+				CC0A00012F00000000000007 /* Sources */,
+				CC0A00012F00000000000008 /* Frameworks */,
+				CC0A00012F00000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CC0A00012F00000000000011 /* MondaineOCWidget */,
+				CC0A00012F00000000000003 /* Widget */,
+				CC0A00012F00000000000004 /* Shared */,
+			);
+			name = MondaineClockWidget;
+			packageProductDependencies = (
+			);
+			productName = MondaineClockWidget;
+			productReference = CC0A00012F00000000000002 /* MondaineClockWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -106,6 +213,9 @@
 				TargetAttributes = {
 					AA54438B2E11589A00023506 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					CC0A00012F00000000000001 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -124,6 +234,7 @@
 			projectRoot = "";
 			targets = (
 				AA54438B2E11589A00023506 /* MondaineOC */,
+				CC0A00012F00000000000001 /* MondaineClockWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -135,7 +246,13 @@
 			files = (
 				AAB4DF412E154ECC002B96B8 /* LICENSE.txt in Resources */,
 				AAB4DF442E154FBB002B96B8 /* README.md in Resources */,
-				AAB4DF462E1551A4002B96B8 /* preview in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0A00012F00000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -149,7 +266,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC0A00012F00000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CC0A00012F00000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC0A00012F00000000000001 /* MondaineClockWidget */;
+			targetProxy = CC0A00012F0000000000000F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		AA54439C2E11589B00023506 /* Debug */ = {
@@ -359,6 +491,66 @@
 			};
 			name = Release;
 		};
+		CC0A00012F0000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BBAR5JX2W8;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MondaineOCWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mondaine Clock";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fusiondrive.MondaineOC.ClockWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CC0A00012F0000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BBAR5JX2W8;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MondaineOCWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mondaine Clock";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fusiondrive.MondaineOC.ClockWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -376,6 +568,15 @@
 			buildConfigurations = (
 				AA54439F2E11589B00023506 /* Debug */,
 				AA5443A02E11589B00023506 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC0A00012F0000000000000A /* Build configuration list for PBXNativeTarget "MondaineClockWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0A00012F0000000000000B /* Debug */,
+				CC0A00012F0000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

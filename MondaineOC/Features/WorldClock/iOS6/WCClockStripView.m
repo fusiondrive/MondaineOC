@@ -11,6 +11,7 @@
 #import "WCClockCell.h"
 #import "WCiOS6Kit.h"
 #import "WCCity.h"
+#import "WCGlass.h"
 #import <QuartzCore/QuartzCore.h>
 
 @interface WCStripContent : NSView @end
@@ -47,6 +48,7 @@
         [self addSubview:_scroll];
 
         _bottomShadow = [[WCLayerView alloc] initWithAsset:@"wc_shadow_bottom" capInsets:NSEdgeInsetsZero];
+        _bottomShadow.hidden = WCUseGlassStyle();   // Glass：卡片自带层次，不要 iOS6 投影条
         [self addSubview:_bottomShadow];
 
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
@@ -145,10 +147,13 @@
         if (i < n) {
             WCCity *city = self.cities[i];
             cell.addSlot = NO; cell.city = city;
-            cell.onTap = ^{ if (weakSelf.onSelectCity) weakSelf.onSelectCity(city); };
+            __weak WCClockCell *weakCell = cell;
+            cell.onTap = ^{ if (weakSelf.onSelectCity) weakSelf.onSelectCity(city, weakCell); };
         } else {
             cell.addSlot = YES;
             cell.onTap = ^{ if (weakSelf.onAddTapped) weakSelf.onAddTapped(); };
+            // Glass：只保留紧随城市之后的一张“添加”卡片，其余补位槽留空（不重复堆叠空表盘）。
+            if (WCUseGlassStyle() && i > n) cell.hidden = YES;
         }
         [self.content addSubview:cell];
         [self.slots addObject:cell];

@@ -39,6 +39,14 @@ typedef NS_ENUM(NSInteger, WCClockDayNightMode) {
 /// 隐藏整窗背景层（嵌入到 World Clock 单元格时使用，让表盘落在单元噪底上）。
 @property (nonatomic, assign) BOOL hidesBackground;
 
+/// 纯色底用的扁平文字：去掉 iOS 6 浮雕投影（白天白色高光 / 夜间黑色投影），文字颜色按纯色底重调。
+/// 默认 NO（原版纹理底保持浮雕字）。
+@property (nonatomic, assign) BOOL flatTextStyle;
+
+/// 转场快照用：秒针扫掠是渲染服务器动画，模型值恒为 0°，快照（渲染模型树）会画出“停在 12 点”的秒针。
+/// 传入日期：把秒针模型角度临时设为该时刻的 stop2go 角度（不影响屏幕上运行中的动画）；传 nil 复位。
+- (void)setSecondHandSnapshotDate:(nullable NSDate *)date;
+
 @end
 
 NS_ASSUME_NONNULL_END

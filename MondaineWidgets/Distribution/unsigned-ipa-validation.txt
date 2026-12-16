@@ -1,0 +1,41 @@
+Unsigned Release IPA — enterprise re-signing required
+Archive status: ARCHIVE SUCCEEDED
+--- /tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app
+com.stevewang.MondaineWidgets
+17.0
+Array {
+    iPhoneOS
+}
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/MondaineWidgets: Mach-O 64-bit executable arm64
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/MondaineWidgets:
+Load command 11
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform IOS
+    minos 17.0
+      sdk 27.0
+   ntools 1
+     tool LD
+  version 27037.1
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app: code object is not signed at all
+--- /tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/PlugIns/MondaineClockWidget.appex
+com.stevewang.MondaineWidgets.ClockWidget
+17.0
+Array {
+    iPhoneOS
+}
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/PlugIns/MondaineClockWidget.appex/MondaineClockWidget: Mach-O 64-bit executable arm64
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/PlugIns/MondaineClockWidget.appex/MondaineClockWidget:
+Load command 11
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform IOS
+    minos 17.0
+      sdk 27.0
+   ntools 1
+     tool LD
+  version 27037.1
+/tmp/MondaineWidgets-ipa.OkxYBd/Payload/MondaineWidgets.app/PlugIns/MondaineClockWidget.appex: code object is not signed at all
+No errors detected in compressed data of /Users/steve/Documents/MondaineOC/MondaineWidgets-1.0-unsigned.ipa.
+af56d1d8c683264d1bdc8e94aab97cc65c49203911bbae46bec294b2158df213  /Users/steve/Documents/MondaineOC/MondaineWidgets-1.0-unsigned.ipa
+-rw-r--r--  1 steve  staff    15M Oct 20 21:34 /Users/steve/Documents/MondaineOC/MondaineWidgets-1.0-unsigned.ipa

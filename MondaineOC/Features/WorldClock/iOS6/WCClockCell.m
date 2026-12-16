@@ -12,6 +12,8 @@
 #import "WCiOS6Kit.h"
 #import "WCWorldClockFaceView.h"
 #import "WCCity.h"
+#import "WCSolarDayNight.h"
+#import "WCGlass.h"
 #import <QuartzCore/QuartzCore.h>
 
 @interface WCClockCell ()
@@ -23,6 +25,10 @@
 @property (nonatomic, strong) NSTextField *relLabel;
 @property (nonatomic, strong) NSView *divider;
 @property (nonatomic, strong) NSDateFormatter *ampmFormatter;
+@property (nonatomic, assign) BOOL glass;                    // Liquid Glass 外壳
+@property (nonatomic, strong, nullable) WCGlassPanel *card;  // 圆角玻璃卡片（仅 glass）
+@property (nonatomic, strong, nullable) NSImageView *addSymbol; // SF Symbol “+”（仅 glass）
+@property (nonatomic, assign) NSInteger lastDayNight;
 @end
 
 @implementation WCClockCell
@@ -57,8 +63,48 @@
         _divider.wantsLayer = YES;
         _divider.layer.backgroundColor = kWCColorDivider.CGColor;   // #d6d6d6 更浅
         [self addSubview:_divider];
+
+        _lastDayNight = -1;
+        _glass = WCUseGlassStyle();
+        if (_glass) [self setUpGlass];
     }
     return self;
+}
+
+/// Glass 外壳：去掉 iOS6 噪底/分隔线/灰色空表盘，换成圆角玻璃卡片 + 系统字体 + SF Symbol。
+/// 表盘本身（WCWorldClockFaceView）不变，作为卡片里的不透明内容。
+- (void)setUpGlass {
+    self.background.hidden = YES;
+    self.divider.hidden = YES;
+
+    WCGlassPanel *card = [[WCGlassPanel alloc] initWithFrame:NSZeroRect];
+    card.cornerRadius = 26.0;
+    card.interactive = YES;
+    [self addSubview:card positioned:NSWindowBelow relativeTo:nil];
+    self.card = card;
+
+    self.ampmLabel.font = [NSFont systemFontOfSize:11 weight:NSFontWeightMedium];
+    self.ampmLabel.textColor = [NSColor secondaryLabelColor];
+    self.cityLabel.textColor = [NSColor labelColor];
+    self.relLabel.font = [NSFont systemFontOfSize:11 weight:NSFontWeightRegular];
+    self.relLabel.textColor = [NSColor secondaryLabelColor];
+
+    NSImageSymbolConfiguration *cfg = [NSImageSymbolConfiguration configurationWithPointSize:34 weight:NSFontWeightLight];
+    NSImage *plus = [[NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:@"Add City"] imageWithSymbolConfiguration:cfg];
+    NSImageView *sym = [NSImageView imageViewWithImage:plus];
+    sym.contentTintColor = [NSColor secondaryLabelColor];
+    sym.hidden = YES;
+    [self addSubview:sym];
+    self.addSymbol = sym;
+}
+
+/// 卡片随城市当地昼夜着色：夜间深色玻璃 + 深色外观（文字转白），白天浅色磨砂。
+- (void)applyGlassDayNight:(WCDayNight)dn {
+    if (!self.glass || dn == self.lastDayNight) return;
+    self.lastDayNight = dn;
+    BOOL night = (dn == WCDayNightNight);
+    self.appearance = [NSAppearance appearanceNamed:(night ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
+    self.card.tintColor = night ? [NSColor colorWithWhite:0.05 alpha:0.45] : [NSColor colorWithWhite:1.0 alpha:0.55];
 }
 
 - (NSTextField *)labelFont:(NSFont *)font color:(NSColor *)c {
@@ -78,6 +124,17 @@
     self.cityLabel.stringValue = addSlot ? @"Add" : @"";
     self.cityLabel.textColor = addSlot ? kWCColorAdd : kWCColorCityName;
     self.cityLabel.font = WCHelv(kWCCellNameFontSize, !addSlot);   // Add 用 regular，城市名 bold
+    if (self.glass) {
+        self.addImage.hidden = YES;
+        self.addSymbol.hidden = !addSlot;
+        self.card.clear = addSlot;   // 添加卡片用更通透的 Clear 玻璃，弱于城市卡片
+        self.card.tintColor = nil;
+        self.lastDayNight = -1;
+        self.appearance = addSlot ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] : nil;
+        self.cityLabel.stringValue = addSlot ? @"Add City" : @"";
+        self.cityLabel.textColor = addSlot ? [NSColor secondaryLabelColor] : [NSColor labelColor];
+        self.cityLabel.font = [NSFont systemFontOfSize:13 weight:(addSlot ? NSFontWeightMedium : NSFontWeightSemibold)];
+    }
     [self setNeedsLayout:YES];
 }
 
@@ -90,7 +147,7 @@
     }
 }
 
-- (void)setShowsRightDivider:(BOOL)s { _showsRightDivider = s; self.divider.hidden = !s; }
+- (void)setShowsRightDivider:(BOOL)s { _showsRightDivider = s; self.divider.hidden = !s || self.glass; }
 
 - (void)updateFaceForDate:(NSDate *)date {   // 由 strip 的共享 60fps 驱动调用
     if (!self.addSlot) [self.face updateForDate:date];
@@ -108,10 +165,18 @@
     NSInteger localDay = [cal ordinalityOfUnit:NSCalendarUnitDay inUnit:NSCalendarUnitEra forDate:date];
     NSInteger d = cityDay - localDay;
     self.relLabel.stringValue = (d > 0) ? @"Tomorrow" : (d < 0 ? @"Yesterday" : @"Today");
+
+    if (self.glass) {
+        WCDayNight dn = [self.city hasValidCoordinate]
+            ? [WCSolarDayNight dayNightForLatitude:self.city.latitude longitude:self.city.longitude date:date]
+            : [WCSolarDayNight fallbackDayNightForDate:date timeZone:self.city.timeZone];
+        [self applyGlassDayNight:dn];
+    }
 }
 
 - (void)layout {
     [super layout];
+    if (self.glass) { [self layoutGlass]; return; }
     CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
     self.background.frame = self.bounds;
 
@@ -135,6 +200,34 @@
 
     self.divider.frame = CGRectMake(w - 1, 8, 1, h - 16);
 }
+
+/// Glass 布局：单元内缩出卡片，内容（AM/PM、表盘、城市、Today）在卡片内垂直排布。
+- (void)layoutGlass {
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+    NSRect card = NSInsetRect(self.bounds, 7, 8);
+    self.card.frame = card;
+
+    CGFloat top = NSMinY(card) + 10;
+    self.ampmLabel.frame = CGRectMake(NSMinX(card), top, NSWidth(card), 14);
+    CGFloat faceTop = top + 16;
+    CGFloat textBlock = 18 + 15;
+    CGFloat faceAvail = NSMaxY(card) - 10 - textBlock - faceTop;
+    CGFloat diameter = MAX(40, MIN(NSWidth(card) - 24, faceAvail));
+    self.face.frame = CGRectMake((w - diameter) / 2.0, faceTop, diameter, diameter);
+
+    CGFloat cityY = faceTop + diameter + 4;
+    self.cityLabel.frame = CGRectMake(NSMinX(card) + 6, cityY, NSWidth(card) - 12, 18);
+    self.relLabel.frame = CGRectMake(NSMinX(card) + 6, cityY + 18, NSWidth(card) - 12, 15);
+
+    NSSize ss = self.addSymbol.image.size;
+    self.addSymbol.frame = CGRectMake((w - ss.width) / 2.0, NSMidY(card) - ss.height / 2.0 - 10, ss.width, ss.height);
+    if (self.addSlot) self.cityLabel.frame = CGRectMake(NSMinX(card) + 6, NSMaxY(self.addSymbol.frame) + 8, NSWidth(card) - 12, 18);
+    (void)h;
+}
+
+- (NSView *)zoomCardView { return self.card ?: self; }
+- (NSView *)zoomFaceView { return self.face; }
+- (CGFloat)zoomCornerRadius { return self.card ? self.card.cornerRadius : 0.0; }
 
 - (void)mouseUp:(NSEvent *)event {
     if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds) && self.onTap) self.onTap();

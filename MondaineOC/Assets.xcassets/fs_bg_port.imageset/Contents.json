@@ -1,0 +1,24 @@
+{
+  "images": [
+    {
+      "idiom": "universal",
+      "scale": "2x",
+      "filename": "worldclock_fullscreen_base_light-portrait.png"
+    },
+    {
+      "idiom": "universal",
+      "scale": "2x",
+      "filename": "worldclock_fullscreen_base_dark-portrait.png",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}
