@@ -20,6 +20,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^onTap)(void);
 - (void)refreshWithDate:(NSDate *)date;         // 每秒：数字文字/城市/昼夜
 - (void)updateFaceForDate:(NSDate *)date;       // 每帧：小表盘指针连续走时
+
+/// 全屏放大转场的起点：Glass 为圆角玻璃卡片，原版为整个单元。
+@property (nonatomic, readonly) NSView *zoomCardView;
+/// 卡片里的小表盘（大表盘对齐用）。
+@property (nonatomic, readonly) NSView *zoomFaceView;
+/// 起点圆角：Glass 为卡片圆角，原版为 0。
+@property (nonatomic, readonly) CGFloat zoomCornerRadius;
 @end
 
 NS_ASSUME_NONNULL_END

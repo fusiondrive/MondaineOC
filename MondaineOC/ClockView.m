@@ -22,18 +22,31 @@
 
 @interface ClockView ()
 
-// Layer for clock animation
+// —— iOS 6 Elegant（原版 MobileTimer ClockElegantUnnumbered742）全屏表盘图层 ——
+// 单一 dialCenter：时/分/秒针及各自阴影全部 position = dialCenter，绕同一轴心旋转；
+// 表盘刻度已烘焙进 face 位图，故不再有独立 indicator。
 @property (nonatomic, strong) CALayer *backgroundLayer;
-@property (nonatomic, strong) CALayer *clockFaceLayer;
-@property (nonatomic, strong) CALayer *indicatorLayer;
+@property (nonatomic, strong) CALayer *clockFaceLayer;      // fs_face (day/night)
 
-@property (nonatomic, strong) CALayer *hourHandLayer;
-@property (nonatomic, strong) CALayer *hourHandContainerLayer;
-@property (nonatomic, strong) CALayer *minuteHandLayer;
-@property (nonatomic, strong) CALayer *minuteHandContainerLayer;
-@property (nonatomic, strong) CALayer *secondHandLayer;
-@property (nonatomic, strong) CALayer *secondHandCapLayer;
-@property (nonatomic, strong) CALayer *secondHandContainerLayer;
+@property (nonatomic, strong) CALayer *hourHandLayer;       // fs_hour (day/night)
+@property (nonatomic, strong) CALayer *hourShadowLayer;     // fs_hour_shadow
+@property (nonatomic, strong) CALayer *minuteHandLayer;     // fs_minute (day/night)
+@property (nonatomic, strong) CALayer *minuteShadowLayer;   // fs_minute_shadow
+
+@property (nonatomic, strong) CALayer *secondContainerLayer; // 连续扫掠：绕 dialCenter 旋转
+@property (nonatomic, strong) CALayer *secondHandLayer;      // fs_second_bar
+@property (nonatomic, strong) CALayer *secondShadowLayer;    // fs_second_shadow
+@property (nonatomic, strong) CALayer *secondEndLayer;       // fs_second_end（针尖红点）
+@property (nonatomic, strong) CALayer *centerHubLayer;       // fs_second_center（红色中心轴）
+@property (nonatomic, strong) CALayer *rivetLayer;           // fs_rivet（顶部金属铆钉）
+
+// 当前背景资源名（按窗口横竖比在 layoutLayers 中选定，updateLayerImages 据此解析昼夜）。
+@property (nonatomic, copy) NSString *currentBackgroundName;
+@property (nonatomic, assign) CGPoint dialCenter;
+@property (nonatomic, assign) CGFloat faceScale;   // s = 表盘直径 / 742
+
+// 分针跳步触发：记录上次已跳到的分钟（-1 未知）。按分钟值变化触发，抗丢拍。
+@property (nonatomic, assign) NSInteger lastJumpMinute;
 
 // Text layer for location label shown only in wide-window mode
 @property (nonatomic, strong) CATextLayer *locationTextLayer;
@@ -73,6 +86,16 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+/// 挂到窗口时：强制全量刷新时/分针并重装秒针扫掠（重进/复用视图后对齐真实时间）。
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (self.window) {
+        self.lastJumpMinute = -1;
+        [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+        [self installSecondSweep];
+    }
+}
+
 #pragma mark - View Settings
 
 /**
@@ -84,6 +107,7 @@
     self.wantsLayer = YES;
     _dayNightMode = WCClockDayNightModeSystemAppearance;
     _lastDayNight = -1;
+    _lastJumpMinute = -1;
     self.layoutScale = 0.0;
 
     [self setupLayers];
@@ -97,6 +121,9 @@
                name:WCWeatherServiceDidUpdateNotification object:nil];
     [nc addObserver:self selector:@selector(cityStoreDidChange:)
                name:WCCityStoreDidChangeNotification object:nil];
+    // 应用重新激活（切换回窗口 / 系统唤醒后）重装秒针动画，纠正渲染时钟相位漂移。
+    [nc addObserver:self selector:@selector(appDidBecomeActive:)
+               name:NSApplicationDidBecomeActiveNotification object:nil];
 
     // 确保时间源已启动，并立即渲染一次初始状态。
     [WCTimeService sharedService];
@@ -109,51 +136,37 @@
  * 创建并配置时钟的所有 CALayer 组件。（与原实现一致）
  */
 - (void)setupLayers {
-    self.backgroundLayer = [self createLayerWithImageNamed:@"BG"];
+    // 背景：iOS6 原版 worldclock_fullscreen_base（浅/深、横/竖），内容自带柔和噪底与暗角。
+    self.backgroundLayer = [CALayer layer];
     self.backgroundLayer.contentsGravity = kCAGravityResizeAspectFill;
+    self.backgroundLayer.masksToBounds = YES;
 
-    self.clockFaceLayer = [self createLayerWithImageNamed:@"ClockFace"];
-    self.clockFaceLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.clockFaceLayer.shadowOpacity = 0.5;
-    self.clockFaceLayer.shadowOffset = CGSizeMake(0, -2);
-    self.clockFaceLayer.shadowRadius = 5.0;
+    // 表盘（刻度已烘焙进位图，无独立 indicator）。face 位图自带柔和投影，不再叠 CALayer 阴影。
+    self.clockFaceLayer = [CALayer layer];
+    self.clockFaceLayer.contentsGravity = kCAGravityResize;
 
-    self.indicatorLayer = [self createLayerWithImageNamed:@"ClockIndicator"];
-    self.indicatorLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.indicatorLayer.shadowOpacity = 0.5;
-    self.indicatorLayer.shadowOffset = CGSizeMake(0, -2);
-    self.indicatorLayer.shadowRadius = 5.0;
+    // 所有指针/阴影/圆点：内容一律在 updateLayerImages 里解析为 CGImage 后赋值，
+    // 不用 NSImage 直接当 contents —— 后者在每次事务提交时可能被 CA 重新栅格化，
+    // 造成走时动画周期性卡顿。此处只建层，不设 contents。
+    self.hourShadowLayer = [self elegantLayer];
+    self.hourHandLayer = [self elegantLayer];   // 昼夜由 updateLayerImages 解析
+    self.minuteShadowLayer = [self elegantLayer];
+    self.minuteHandLayer = [self elegantLayer];
 
-    // 时针
-    self.hourHandLayer = [self createLayerWithImageNamed:@"HOURBAR"];
-    self.hourHandLayer.anchorPoint = CGPointMake(0.5, 0.5);
-    self.hourHandLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.hourHandLayer.shadowRadius = 15.0;
-    self.hourHandLayer.shadowOpacity = 0.6;
-    self.hourHandLayer.shadowOffset = CGSizeMake(0, 5);
+    // 秒针组：容器绕 dialCenter 扫掠，容器只放针杆与针尖红点；秒针阴影为顶层（向下偏移）。
+    self.secondContainerLayer = [CALayer layer];
+    self.secondShadowLayer = [self elegantLayer];
+    // 秒针阴影：定向实时投影（光源在上 → 固定屏幕向下偏移；随秒针扫掠自然落到针身各侧）。
+    // opacity 略重一点，位置见 layoutLayers 的 kSecondShadowDrop。
+    self.secondShadowLayer.opacity = 0.50;
+    self.secondHandLayer = [self elegantLayer];
+    self.secondEndLayer = [self elegantLayer];
+    [self.secondContainerLayer addSublayer:self.secondHandLayer];
+    [self.secondContainerLayer addSublayer:self.secondEndLayer];
 
-    // 分针
-    self.minuteHandLayer = [self createLayerWithImageNamed:@"MINBAR"];
-    self.minuteHandLayer.anchorPoint = CGPointMake(0.5, 0.5);
-    self.minuteHandLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.minuteHandLayer.shadowRadius = 15.0;
-    self.minuteHandLayer.shadowOpacity = 0.6;
-    self.minuteHandLayer.shadowOffset = CGSizeMake(0, 5);
-
-    // 秒针本体
-    self.secondHandLayer = [self createLayerWithImageNamed:@"SECONDBAR_BASE"];
-    self.secondHandLayer.anchorPoint = CGPointMake(0.5, 0.5);
-    self.secondHandLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.secondHandLayer.shadowOpacity = 0.4;
-    self.secondHandLayer.shadowRadius = 4.0;
-    self.secondHandLayer.shadowOffset = CGSizeMake(0, -5);
-
-    // 中心盖板（银色金属轴，静态，永不旋转）
-    self.secondHandCapLayer = [self createLayerWithImageNamed:@"SECONDBAR_CAP"];
-    self.secondHandCapLayer.shadowColor = [NSColor blackColor].CGColor;
-    self.secondHandCapLayer.shadowOpacity = 0.3;
-    self.secondHandCapLayer.shadowOffset = CGSizeMake(0, -1);
-    self.secondHandCapLayer.shadowRadius = 1.0;
+    // 红色中心轴 + 顶部金属铆钉（静态，永不旋转）。
+    self.centerHubLayer = [self elegantLayer];
+    self.rivetLayer = [self elegantLayer];
 
     // Location / weather text layers
     self.locationTextLayer = [CATextLayer layer];
@@ -176,15 +189,19 @@
     self.weatherTextLayer.allowsFontSubpixelQuantization = YES;
     self.weatherTextLayer.hidden = YES;
 
+    // z 序：背景 → 文本 → 表盘 → 时/分阴影 → 时/分针 → 秒针容器(阴影/杆/红点) → 红色中心轴 → 铆钉
     [self.layer addSublayer:self.backgroundLayer];
     [self.layer addSublayer:self.locationTextLayer];
     [self.layer addSublayer:self.weatherTextLayer];
     [self.layer addSublayer:self.clockFaceLayer];
-    [self.layer addSublayer:self.indicatorLayer];
+    [self.layer addSublayer:self.hourShadowLayer];
+    [self.layer addSublayer:self.minuteShadowLayer];
     [self.layer addSublayer:self.hourHandLayer];
     [self.layer addSublayer:self.minuteHandLayer];
-    [self.layer addSublayer:self.secondHandLayer];
-    [self.layer insertSublayer:self.secondHandCapLayer above:self.secondHandLayer];
+    [self.layer addSublayer:self.secondShadowLayer];
+    [self.layer addSublayer:self.secondContainerLayer];
+    [self.layer addSublayer:self.centerHubLayer];
+    [self.layer addSublayer:self.rivetLayer];
 }
 
 - (CALayer *)createLayerWithImageNamed:(NSString *)imageName {
@@ -196,6 +213,83 @@
     CALayer *layer = [CALayer layer];
     layer.contentsGravity = kCAGravityResizeAspect;
     return layer;
+}
+
+/// iOS6 elegant 指针/阴影/圆点用图层：contentsGravity=resize（bounds 按素材原生比例设，无失真），
+/// contentsScale 跟随屏幕以保持清晰。
+- (CALayer *)elegantLayer {
+    CALayer *l = [CALayer layer];
+    l.contentsGravity = kCAGravityResize;
+    l.contentsScale = self.window.backingScaleFactor > 0
+        ? self.window.backingScaleFactor
+        : ([[NSScreen mainScreen] backingScaleFactor] ?: 2.0);
+    return l;
+}
+
+/// 指针/阴影摆位：bounds = 原生 pt × s；anchorPoint=(0.5, pivot) 把源枢轴映射到 c；旋转中心即 c。
+- (void)placeHand:(CALayer *)l w:(CGFloat)w h:(CGFloat)h pivot:(CGFloat)piv s:(CGFloat)s at:(CGPoint)c {
+    l.bounds = CGRectMake(0, 0, w * s, h * s);
+    l.anchorPoint = CGPointMake(0.5, piv);
+    l.position = c;
+}
+
+#pragma mark - 秒针 stop2go（渲染服务器动画：主线程空闲/App Nap 时仍平滑）
+
+/// 安装秒针 stop2go 扫掠：**单条无限重复的关键帧动画**，本身把每分钟末的停顿也包含进去，
+/// 因此永不需要「每分钟重启」——不存在丢拍卡死，且完全跑在渲染服务器上，
+/// 光标不在窗口、主线程空闲时依旧平滑（这正是主项目流畅的原因）。
+/// beginTime 按城市本地「分内秒」回拨对齐真实相位；只在 layout / 挂窗口 / 应用激活时重装。
+- (void)installSecondSweep {
+    if (!self.secondContainerLayer) return;
+
+    NSDate *now = [NSDate date];
+    NSTimeInterval ts = [now timeIntervalSince1970]
+        + [[self effectiveCity].timeZone secondsFromGMTForDate:now];
+    double secOfMin = fmod(ts, 60.0); if (secOfMin < 0) secOfMin += 60.0;
+
+    // 一分钟周期：前 58.5s 线性 0 → -2π（扫掠），后 1.5s 保持 -2π（停在 12 点）。
+    // 循环回绕时 -2π ≡ 0，视觉无跳变。
+    CAKeyframeAnimation *sweep = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.z"];
+    sweep.values   = @[@(0.0), @(-2.0 * M_PI), @(-2.0 * M_PI)];
+    sweep.keyTimes = @[@(0.0), @(58.5 / 60.0), @(1.0)];
+    sweep.timingFunctions = @[[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear],
+                              [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear]];
+    sweep.calculationMode = kCAAnimationLinear;
+    sweep.duration = 60.0;
+    sweep.repeatCount = HUGE_VALF;                 // 无限循环：永不需要重启
+    sweep.removedOnCompletion = NO;
+    sweep.fillMode = kCAFillModeForwards;
+    sweep.beginTime = [self.secondContainerLayer convertTime:CACurrentMediaTime() fromLayer:nil] - secOfMin;
+
+    [self.secondContainerLayer removeAnimationForKey:@"iOS6SecondSweep"];
+    [self.secondShadowLayer removeAnimationForKey:@"iOS6SecondSweep"];
+    self.secondContainerLayer.transform = CATransform3DIdentity;   // 模型态归零，角度由动画驱动
+    self.secondShadowLayer.transform    = CATransform3DIdentity;
+    [self.secondContainerLayer addAnimation:sweep forKey:@"iOS6SecondSweep"];
+    [self.secondShadowLayer addAnimation:sweep forKey:@"iOS6SecondSweep"];  // 阴影同步（相同确定性时间线）
+}
+
+- (void)setSecondHandSnapshotDate:(NSDate *)date {
+    CATransform3D t = CATransform3DIdentity;
+    if (date) {
+        NSTimeInterval ts = [date timeIntervalSince1970]
+            + [[self effectiveCity].timeZone secondsFromGMTForDate:date];
+        double secOfMin = fmod(ts, 60.0); if (secOfMin < 0) secOfMin += 60.0;
+        double angle = (secOfMin < 58.5) ? (-2.0 * M_PI * secOfMin / 58.5) : 0.0;   // 与 installSecondSweep 同一时间线
+        t = CATransform3DMakeRotation(angle, 0, 0, 1);
+    }
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.secondContainerLayer.transform = t;
+    self.secondShadowLayer.transform = t;
+    [CATransaction commit];
+}
+
+/// 应用重新激活 / 系统唤醒后，渲染服务器媒体时钟可能与真实时间产生相位偏移，重装对齐。
+- (void)appDidBecomeActive:(NSNotification *)note {
+    self.lastJumpMinute = -1;   // 强制全量刷新时/分针（可能在后台已跨多小时/分钟）
+    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    [self installSecondSweep];
 }
 
 #pragma mark - 地点上下文
@@ -237,6 +331,11 @@
     } else if (self.appearance != nil) {
         self.appearance = nil;      // 跟随系统外观
     }
+}
+
+- (void)setFlatTextStyle:(BOOL)flatTextStyle {
+    _flatTextStyle = flatTextStyle;
+    [self updateLocationTextLayerAppearance];
 }
 
 - (void)setHidesBackground:(BOOL)hidesBackground {
@@ -286,37 +385,77 @@
 
 - (void)layoutLayers {
     CGFloat size = MIN(NSWidth(self.bounds), NSHeight(self.bounds));
-    CGFloat scale = size / 834.0;
+    CGFloat scale = size / 834.0;                 // 文本/信息层沿用原参考基准
     CGPoint center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
 
+    // —— iOS6 Elegant 表盘几何 ——
+    // 参考屏 768pt（iPad 短边），原版 742pt 表盘在其中留 ~3.4% 边距。
+    // 各件原生 pt = 742 素材 px / 2；pivot = 自图像底部起的比例，映射到 dialCenter。
+    // 轴心按原版实测校准（fraction from bottom）：
+    //  · 分针针头正好抵分钟刻度根部（实测内径 631px / 850px 图高 → 前伸 0.742）。
+    //  · 时针针头到秒针红点根部内 ~4px（红点内缘 386px，前伸至 382px → 0.627）。
+    //  · 轴心均较此前更偏后，轴后配重柄更长。秒针轴心已对，不变。
+    const CGFloat kSecondPivot = 45.0 / 134.0;    // ≈0.336（不变）
+    const CGFloat kHourPivot   = 0.373;
+    const CGFloat kMinutePivot = 0.258;
+    const CGFloat kShadowDrop       = 4.0;        // 时/分针阴影下移（光源在上），单位=原生pt
+    const CGFloat kSecondShadowDrop = 6.0;        // 秒针在最上层、离面最高 → 定向投影偏移略大、更明显
+    // 真实刻度圆心≠表盘图像几何中心：实测圆心在图像中心的下方约 2px、左约 0.5px
+    //（原版 PNG 在画布里并非完美居中）。指针须绕**真实刻度圆心**旋转才能与刻度重合，
+    // 否则等宽的分针在刻度位会偏出一两像素。表盘位图仍按几何中心摆放，只挪指针轴心。
+    const CGFloat kDialDX = -0.25;   // 原生pt（= -0.5 图像px）
+    const CGFloat kDialDY = -1.0;    // 原生pt（= -2 图像px；屏幕向下）
+    CGFloat s = size / 768.0;
+    CGPoint dial = CGPointMake(center.x + kDialDX * s, center.y + kDialDY * s);
+    self.dialCenter = dial;
+    self.faceScale  = s;
+    CGPoint shadowC = CGPointMake(dial.x, dial.y - kShadowDrop * s);  // 屏幕向下 = -y
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+
+    // 背景（横/竖两版；昼夜变体由 updateLayerImages 按外观解析）。
+    self.currentBackgroundName = (NSWidth(self.bounds) >= NSHeight(self.bounds))
+        ? @"fs_bg_land" : @"fs_bg_port";
     self.backgroundLayer.frame = self.bounds;
 
-    self.clockFaceLayer.bounds = CGRectMake(0, 0, 785 * scale, 785 * scale);
-    self.clockFaceLayer.position = CGPointMake(center.x, center.y + 6 * scale);
+    // 表盘：高度=742·s（≈短边×0.966），宽度按素材比例 734:742。
+    self.clockFaceLayer.bounds = CGRectMake(0, 0, 734.0 * s, 742.0 * s);
+    self.clockFaceLayer.position = center;
 
-    self.indicatorLayer.bounds = CGRectMake(0, 0, 725 * scale, 725 * scale);
-    self.indicatorLayer.position = CGPointMake(center.x, center.y - 2 * scale);
+    // 时/分针绕 dial（真实刻度圆心）；其阴影同角，但整体向下偏移 kShadowDrop（光源在上 → 影朝下）。
+    [self placeHand:self.hourShadowLayer   w:55.0 h:327.5 pivot:kHourPivot   s:s at:shadowC];
+    [self placeHand:self.hourHandLayer     w:32.0 h:305.0 pivot:kHourPivot   s:s at:dial];
+    [self placeHand:self.minuteShadowLayer w:55.0 h:448.0 pivot:kMinutePivot s:s at:shadowC];
+    [self placeHand:self.minuteHandLayer   w:32.0 h:425.0 pivot:kMinutePivot s:s at:dial];
+    // 秒针阴影：固定屏幕向下偏移 kSecondShadowDrop（定向实时投影），随扫掠落到针身各侧。
+    CGPoint secShadowC = CGPointMake(dial.x, dial.y - kSecondShadowDrop * s);
+    [self placeHand:self.secondShadowLayer w:82.0 h:379.0 pivot:kSecondPivot s:s at:secShadowC];
 
-    self.hourHandLayer.bounds = CGRectMake(0, 0, 37 * scale, 454 * scale);
-    self.hourHandLayer.position = center;
+    // 秒针容器（绕 dial 连续扫掠）。容器内以 containerCenter 为轴。
+    CGFloat R = size;
+    CGPoint cc = CGPointMake(R, R);
+    self.secondContainerLayer.bounds = CGRectMake(0, 0, 2.0 * R, 2.0 * R);
+    self.secondContainerLayer.anchorPoint = CGPointMake(0.5, 0.5);
+    self.secondContainerLayer.position = dial;
+    [self placeHand:self.secondHandLayer   w:12.0 h:333.0 pivot:kSecondPivot s:s at:cc];
+    CGFloat tipRadius = (1.0 - kSecondPivot) * 333.0 * s;   // 中心→针尖红点
+    self.secondEndLayer.bounds = CGRectMake(0, 0, 60.0 * s, 60.0 * s);
+    self.secondEndLayer.anchorPoint = CGPointMake(0.5, 0.5);
+    self.secondEndLayer.position = CGPointMake(cc.x, cc.y + tipRadius);
 
-    self.minuteHandLayer.bounds = CGRectMake(0, 0, 37 * scale, 645 * scale);
-    self.minuteHandLayer.position = center;
+    // 红色中心轴 + 顶部铆钉（静态）。
+    self.centerHubLayer.bounds = CGRectMake(0, 0, 28.0 * s, 28.0 * s);
+    self.centerHubLayer.anchorPoint = CGPointMake(0.5, 0.5);
+    self.centerHubLayer.position = dial;
+    self.rivetLayer.bounds = CGRectMake(0, 0, 8.0 * s, 12.0 * s);
+    self.rivetLayer.anchorPoint = CGPointMake(0.5, 0.5);
+    self.rivetLayer.position = dial;
 
-    NSImage *secImage = [NSImage imageNamed:@"SECONDBAR_BASE"];
-    if (secImage && secImage.size.height > 0) {
-        CGFloat designHeight = 501.0 * scale;
-        CGFloat aspectRatio = secImage.size.width / secImage.size.height;
-        self.secondHandLayer.bounds = CGRectMake(0, 0, designHeight * aspectRatio, designHeight);
-    }
-    self.secondHandLayer.position = center;
-    self.secondHandLayer.shadowRadius = 4.0 * scale;
+    [CATransaction commit];
 
-    CGFloat capSize = 9.0 * scale;
-    self.secondHandCapLayer.bounds = CGRectMake(0, 0, capSize, capSize);
-    self.secondHandCapLayer.position = center;
-    self.secondHandCapLayer.shadowOffset = CGSizeMake(0, -1.0 * scale);
-    self.secondHandCapLayer.shadowRadius = 1.0 * scale;
+    // 几何刷新后按当前相位重装秒针扫掠动画。
+    [self installSecondSweep];
 
     CGFloat width = NSWidth(self.bounds);
     CGFloat height = NSHeight(self.bounds);
@@ -441,13 +580,21 @@
             return [image CGImageForProposedRect:&imageRect context:nil hints:nil];
         };
 
-        self.backgroundLayer.contents = (__bridge id)cgImageForLayer(@"BG", self.backgroundLayer);
-        self.clockFaceLayer.contents = (__bridge id)cgImageForLayer(@"ClockFace", self.clockFaceLayer);
-        self.indicatorLayer.contents = (__bridge id)cgImageForLayer(@"ClockIndicator", self.indicatorLayer);
-        self.hourHandLayer.contents = (__bridge id)cgImageForLayer(@"HOURBAR", self.hourHandLayer);
-        self.minuteHandLayer.contents = (__bridge id)cgImageForLayer(@"MINBAR", self.minuteHandLayer);
-        self.secondHandLayer.contents = (__bridge id)cgImageForLayer(@"SECONDBAR_BASE", self.secondHandLayer);
-        self.secondHandCapLayer.contents = (__bridge id)cgImageForLayer(@"SECONDBAR_CAP", self.secondHandCapLayer);
+        // 昼夜/外观相关：背景（横竖变体）、表盘、时针、分针。
+        NSString *bgName = self.currentBackgroundName ?: @"fs_bg_land";
+        self.backgroundLayer.contents = (__bridge id)cgImageForLayer(bgName, self.backgroundLayer);
+        self.clockFaceLayer.contents = (__bridge id)cgImageForLayer(@"fs_face", self.clockFaceLayer);
+        self.hourHandLayer.contents = (__bridge id)cgImageForLayer(@"fs_hour", self.hourHandLayer);
+        self.minuteHandLayer.contents = (__bridge id)cgImageForLayer(@"fs_minute", self.minuteHandLayer);
+        // 单一变体件：同样解析为 CGImage（只在 layout/外观变化时重设，动画期间不触碰），
+        // 避免 NSImage 直接当 contents 导致的每帧/每提交重栅格化卡顿。
+        self.hourShadowLayer.contents   = (__bridge id)cgImageForLayer(@"fs_hour_shadow", self.hourShadowLayer);
+        self.minuteShadowLayer.contents = (__bridge id)cgImageForLayer(@"fs_minute_shadow", self.minuteShadowLayer);
+        self.secondHandLayer.contents   = (__bridge id)cgImageForLayer(@"fs_second_bar", self.secondHandLayer);
+        self.secondShadowLayer.contents = (__bridge id)cgImageForLayer(@"fs_second_shadow", self.secondShadowLayer);
+        self.secondEndLayer.contents    = (__bridge id)cgImageForLayer(@"fs_second_end", self.secondEndLayer);
+        self.centerHubLayer.contents    = (__bridge id)cgImageForLayer(@"fs_second_center", self.centerHubLayer);
+        self.rivetLayer.contents        = (__bridge id)cgImageForLayer(@"fs_rivet", self.rivetLayer);
     }];
 }
 
@@ -475,8 +622,8 @@
             : MAX(28.0, 54.0 * effectiveScale);
         NSFont *weatherFont = [NSFont systemFontOfSize:weatherFontSize weight:NSFontWeightLight];
         NSColor *primaryTextColor = isDark
-            ? [NSColor colorWithWhite:0.9 alpha:1.0]
-            : [NSColor colorWithWhite:0.25 alpha:1.0];
+            ? [NSColor colorWithWhite:(self.flatTextStyle ? 0.94 : 0.9) alpha:1.0]
+            : [NSColor colorWithWhite:(self.flatTextStyle ? 0.14 : 0.25) alpha:1.0];
         NSString *weatherText = [self currentWeatherText];
         self.weatherTextLayer.string = [[NSAttributedString alloc] initWithString:weatherText
                                                                        attributes:@{
@@ -485,7 +632,10 @@
             NSParagraphStyleAttributeName: weatherParagraphStyle
         }];
 
-        if (isDark) {
+        if (self.flatTextStyle) {
+            self.locationTextLayer.shadowOpacity = 0.0f;
+            self.weatherTextLayer.shadowOpacity  = 0.0f;
+        } else if (isDark) {
             self.locationTextLayer.shadowColor  = [NSColor blackColor].CGColor;
             self.locationTextLayer.shadowOffset = CGSizeMake(0, -1);
             self.locationTextLayer.shadowOpacity = 0.8f;
@@ -536,6 +686,11 @@
     NSColor *dateColor = isDark
         ? [NSColor colorWithWhite:0.65 alpha:1.0]
         : [NSColor colorWithWhite:0.55 alpha:1.0];
+    if (self.flatTextStyle) {
+        // 纯色底（白天 ≈#B2B5B7、夜间 ≈#373C41）：主文字高对比，日期为次级但仍清晰可读。
+        cityColor = isDark ? [NSColor colorWithWhite:0.94 alpha:1.0] : [NSColor colorWithWhite:0.14 alpha:1.0];
+        dateColor = isDark ? [NSColor colorWithWhite:0.94 alpha:0.62] : [NSColor colorWithWhite:0.14 alpha:0.62];
+    }
 
     NSMutableParagraphStyle *centered = [[NSMutableParagraphStyle alloc] init];
     centered.alignment = NSTextAlignmentCenter;
@@ -602,106 +757,78 @@
 - (void)updateHandsForDate:(NSDate *)date {
     if (!date) date = [NSDate date];
 
-    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
-    calendar.timeZone = [self effectiveCity].timeZone; // 按城市时区取当地时间
-    NSDateComponents *components = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond
-                                              fromDate:date];
+    // iOS6 Elegant 外观 + 铁路钟 stop2go 运动：
+    //  · 秒针由 installSecondSweep 的无限重复关键帧动画（渲染服务器）独立驱动，此处完全不触碰；
+    //  · 时/分针 stop2go 分内静止，故**仅在分钟值变化时**提交一次事务更新——
+    //    分内不再有任何逐秒 CATransaction，秒针扫掠因此不被主线程提交打断（消除偶发卡顿）。
+    NSTimeInterval ts = [date timeIntervalSince1970]
+        + [[self effectiveCity].timeZone secondsFromGMTForDate:date];
+    double secOfDay = fmod(ts, 86400.0); if (secOfDay < 0) secOfDay += 86400.0;
+    NSInteger minute = ((NSInteger)(secOfDay / 60.0)) % 60;
 
-    NSInteger hour = components.hour;
-    NSInteger minute = components.minute;
-    NSInteger second = components.second;
+    if (minute == self.lastJumpMinute) return;   // 分未变：不提交任何事务，秒针独立平滑走
 
-    CGFloat hoursAngle = (hour % 12 + minute / 60.0) / 12.0 * 360.0;
-    CGFloat minutesAngle = minute / 60.0 * 360.0;
+    double h = fmod(secOfDay / 3600.0, 12.0);
+    CGFloat hourA   = h / 12.0 * 2.0 * M_PI;
+    CGFloat minuteA = (minute / 60.0) * 2.0 * M_PI;
 
+    // 时针每分钟随分量步进一次（0.5°/分，肉眼平滑），与分针同一次提交。
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    self.hourHandLayer.transform = CATransform3DMakeRotation(-(hoursAngle * M_PI / 180.0), 0, 0, 1);
-    self.minuteHandLayer.transform = CATransform3DMakeRotation(-(minutesAngle * M_PI / 180.0), 0, 0, 1);
+    self.hourHandLayer.transform   = CATransform3DMakeRotation(-hourA, 0, 0, 1);
+    self.hourShadowLayer.transform = CATransform3DMakeRotation(-hourA, 0, 0, 1);
     [CATransaction commit];
 
-    // process "stop2go" for second — 铁路钟动画，行为保持不变。
-    [self updateSecondHandAnimationForSecond:second minute:minute];
-}
-
-/**
- * Manages "stop2go" animation of the second (unchanged behavior)
- */
-- (void)updateSecondHandAnimationForSecond:(NSInteger)second minute:(NSInteger)minute {
-
-    if (second == 0) {
-        [self.secondHandLayer removeAllAnimations];
-        self.secondHandLayer.transform = CATransform3DIdentity;
-        [self animateMinuteHandJumpForMinute:minute];
-
-        CABasicAnimation *sweepAnimation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-        sweepAnimation.fromValue = @(0);
-        sweepAnimation.toValue = @(-2 * M_PI);
-        sweepAnimation.duration = 58.5;
-        sweepAnimation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
-        sweepAnimation.removedOnCompletion = NO;
-        sweepAnimation.fillMode = kCAFillModeForwards;
-
-        [self.secondHandLayer addAnimation:sweepAnimation forKey:@"secondHandAnimation"];
-
+    if (self.lastJumpMinute < 0) {
+        // 首帧：分针直接静置到当前分（不做跳步动画）。
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        self.minuteHandLayer.transform   = CATransform3DMakeRotation(-minuteA, 0, 0, 1);
+        self.minuteShadowLayer.transform = CATransform3DMakeRotation(-minuteA, 0, 0, 1);
+        [CATransaction commit];
     } else {
-        if ([self.secondHandLayer animationForKey:@"secondHandAnimation"] == nil) {
-            CABasicAnimation *sweepAnimation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-            sweepAnimation.fromValue = @(0);
-            sweepAnimation.toValue = @(-2 * M_PI);
-            sweepAnimation.duration = 58.5;
-            sweepAnimation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
-            sweepAnimation.removedOnCompletion = NO;
-            sweepAnimation.fillMode = kCAFillModeForwards;
-            sweepAnimation.beginTime = [self.secondHandLayer convertTime:CACurrentMediaTime() fromLayer:nil] - second;
-
-            [self.secondHandLayer addAnimation:sweepAnimation forKey:@"secondHandAnimation"];
-        }
+        // 分钟已变：跳一格（含阴影）。抗丢拍——即使某拍被合并，下一拍仍会补跳。
+        [self animateMinuteJumpForMinute:minute];
     }
-
-    CGFloat viewSize = MIN(NSWidth(self.bounds), NSHeight(self.bounds));
-    CGFloat scale = viewSize / 834.0;
-    CGFloat shadowDist = 5.0 * scale;
-    CGFloat currentAngle = second * (2.0 * M_PI / 60.0);
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    self.secondHandLayer.shadowOffset = CGSizeMake(shadowDist * sin(currentAngle),
-                                                   -shadowDist * cos(currentAngle));
-    [CATransaction commit];
+    self.lastJumpMinute = minute;
 }
 
-/**
- * animation for the minute to jump forward at the start of each minute (unchanged)
- */
-- (void)animateMinuteHandJumpForMinute:(NSInteger)minute {
-    [self.minuteHandLayer removeAllAnimations];
+/// 分针在每分钟顶点向前跳一格（0.25s ease-in-out）；分针与其阴影同步。
+- (void)animateMinuteJumpForMinute:(NSInteger)minute {
+    [self.minuteHandLayer removeAnimationForKey:@"minuteHandJump"];
+    [self.minuteShadowLayer removeAnimationForKey:@"minuteHandJump"];
 
     CGFloat previousMinute = (minute == 0) ? 59 : minute - 1;
     CGFloat fromAngle = (previousMinute / 60.0) * 2.0 * M_PI;
-    CGFloat toAngle   = (minute       / 60.0) * 2.0 * M_PI;
+    CGFloat toAngle   = (minute        / 60.0) * 2.0 * M_PI;
 
-    CABasicAnimation *jumpAnimation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-    jumpAnimation.fromValue      = @(-fromAngle);
-    jumpAnimation.duration       = 0.25;
-    jumpAnimation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    CABasicAnimation *jump = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    jump.fromValue = @(-fromAngle);
+    jump.duration = 0.25;
+    jump.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
 
     if (minute == 0) {
-        jumpAnimation.toValue = @(-M_PI * 2.0);
-        self.minuteHandLayer.transform = CATransform3DMakeRotation(-M_PI * 2.0, 0, 0, 1);
-
+        // 走过 12 点：动画到 -2π 再在完成时无痕归零，避免反向倒转一整圈。
+        jump.toValue = @(-M_PI * 2.0);
+        self.minuteHandLayer.transform   = CATransform3DMakeRotation(-M_PI * 2.0, 0, 0, 1);
+        self.minuteShadowLayer.transform = CATransform3DMakeRotation(-M_PI * 2.0, 0, 0, 1);
         [CATransaction begin];
         [CATransaction setCompletionBlock:^{
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
-            self.minuteHandLayer.transform = CATransform3DMakeRotation(0, 0, 0, 1);
+            self.minuteHandLayer.transform   = CATransform3DIdentity;
+            self.minuteShadowLayer.transform = CATransform3DIdentity;
             [CATransaction commit];
         }];
-        [self.minuteHandLayer addAnimation:jumpAnimation forKey:@"minuteHandJump"];
+        [self.minuteHandLayer addAnimation:jump forKey:@"minuteHandJump"];
+        [self.minuteShadowLayer addAnimation:jump forKey:@"minuteHandJump"];
         [CATransaction commit];
     } else {
-        jumpAnimation.toValue = @(-toAngle);
-        self.minuteHandLayer.transform = CATransform3DMakeRotation(-toAngle, 0, 0, 1);
-        [self.minuteHandLayer addAnimation:jumpAnimation forKey:@"minuteHandJump"];
+        jump.toValue = @(-toAngle);
+        self.minuteHandLayer.transform   = CATransform3DMakeRotation(-toAngle, 0, 0, 1);
+        self.minuteShadowLayer.transform = CATransform3DMakeRotation(-toAngle, 0, 0, 1);
+        [self.minuteHandLayer addAnimation:jump forKey:@"minuteHandJump"];
+        [self.minuteShadowLayer addAnimation:jump forKey:@"minuteHandJump"];
     }
 }
 

@@ -59,6 +59,41 @@ NS_ASSUME_NONNULL_BEGIN
                veilColor:(nullable NSColor *)veilColor
               completion:(nullable void (^)(void))completion;
 
+/// 卡片放大 / 缩回时长（调用方据此预测转场结束时刻，例如快照里秒针的角度）。
++ (NSTimeInterval)cardZoomOpenDuration;
++ (NSTimeInterval)cardZoomCloseDuration;
+
+#pragma mark - 卡片放大 / 缩回（快照图层版，取代上面按 frame 逐帧重排的版本）
+
+/// incoming（已加入 host）先按 targetRect 一次性布局到最终尺寸，然后渲染成快照，
+/// 用一个不归 AppKit 管理的 CALayer 从 card 的位置/圆角长成整窗（bounds/position/cornerRadius
+/// 同一条平滑曲线；前 22% 淡入盖住原卡片）。结束后真视图无缝接管。reduce motion 时退化为淡入。
++ (void)cardZoomOpenView:(NSView *)incoming
+                  toRect:(NSRect)targetRect
+                fromCard:(NSView *)card
+               smallDial:(nullable NSRect (^)(void))smallDial
+                 bigDial:(NSRect)bigDial
+            cornerRadius:(CGFloat)cornerRadius
+         backgroundColor:(nullable NSColor *)backgroundColor
+        separateBackdrop:(BOOL)separateBackdrop
+              completion:(nullable void (^)(void))completion;
+
+/// 表盘对齐：bigDial = 全屏页里大表盘圆盘（incoming 视图坐标，自上而下）；smallDial 返回小表盘圆盘
+/// 在 host 视图坐标中的矩形（返回时按当时布局取值）。过程中圆盘的圆心/直径从小到大线性插值，
+/// 内容始终等比缩放，所以大表盘正好从小表盘处长出、并精确缩回与之重合。smallDial 为 nil 时按卡片居中裁切。
+/// separateBackdrop：快照不含底色（调用方取快照前已隐藏页面底），backgroundColor 改为一层整窗纯色，
+/// 与表盘缩放同曲线整窗淡入（返回时淡出），背景不再跟着卡片框一起“长出来”。
+/// backgroundColor：快照图层的不透明底色（缓存渲染不含页面自绘底图，需补底，否则过程中透出主页）。
+/// 反向：快照从整窗收回到 card（最后 28% 淡出露出真实卡片）；完成后回调（由调用方移除视图）。
++ (void)cardZoomCloseView:(NSView *)incoming
+                   toCard:(NSView *)card
+                smallDial:(nullable NSRect (^)(void))smallDial
+                  bigDial:(NSRect)bigDial
+             cornerRadius:(CGFloat)cornerRadius
+          backgroundColor:(nullable NSColor *)backgroundColor
+         separateBackdrop:(BOOL)separateBackdrop
+               completion:(nullable void (^)(void))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END
