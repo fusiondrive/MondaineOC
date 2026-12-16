@@ -82,9 +82,11 @@ BOOL WCUseGlassStyle(void) {
 
 - (void)setInteractive:(BOOL)interactive {
     _interactive = interactive;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000   // effectIsInteractive 只在 macOS 27 SDK 中声明；旧 SDK（如 CI 的 Xcode 26）编译时跳过
     if (@available(macOS 27.0, *)) {
         ((NSGlassEffectView *)self.effect).effectIsInteractive = interactive;
     }
+#endif
 }
 
 - (void)layout {
