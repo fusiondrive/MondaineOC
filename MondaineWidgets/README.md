@@ -55,3 +55,14 @@ AppIcon 比例修正：保留 `SourceAssets/AppIcon-iOS6-original.png`；从旧�
 ## macOS
 
 `Widget/` 与 `Shared/` 也被 `../MondaineOC.xcodeproj` 的 `MondaineClockWidget` 扩展直接编译（嵌入 MondaineOC.app，macOS 14+）。改这两处代码时请同时构建两个工程。Mac 桌面在非全彩模式下使用 `VectorClock` 矢量表盘。
+
+### macOS 秒针与 Stop2Go（私有 API）
+
+macOS 小组件的时、分、秒针由系统持续转动，秒针为 58.5 秒扫针 + 十二点停留 1.5 秒。上文「走时的明确边界」中没有秒针、没有私有 API 的说明只适用于 iOS。
+
+- 私有部分只在 `Widget/SystemClockMotion.swift`，整个文件用 `#if os(macOS)` 包住，只编译进小组件扩展。运行时按名字查找 `WidgetKit._ClockHandRotationEffect`，不链接私有符号；找不到时回退到原来的逐分钟时间线（无秒针）。**含私有 API，不要用于 App Store 构建。**
+- 已在 macOS 27.4 (26D5036l) 桌面小尺寸小组件实测：约 20 次/秒更新。`DatePublisher`、`ticksPerRotation`、`rotationPeriod` 在归档时会丢失，所以无法指定 30/60 FPS。
+- 桌面非活动时系统会隐藏周期 ≤ 60 秒的指针，因此用两层双倍周期的旋转叠加。
+- 时间线每 3 分钟一条，每条含 5 分钟的动作；归档过大（约 11 MB）会被系统静默拒收，改动后请检查大小。
+- 分针分内静止，整分时跳一格（时针仍连续）：每分钟一根固定指针，由旋转遮罩切换。
+- 夏令时切换当天改用普通 60 秒秒针和连续分针，因为当天的相位未验证。

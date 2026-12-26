@@ -4,6 +4,21 @@ import WidgetKit
 struct ClockEntry: TimelineEntry {
     let date: Date
     let configuration: ClockConfiguration
+    /// Hands are turned by the system between entries; false for previews and the public fallback.
+    var isLive = false
+
+    static func timeline(_ configuration: ClockConfiguration) -> Timeline<ClockEntry> {
+        #if os(macOS)
+        if SystemClockMotion.driver(date: .now, timeZone: .current) != nil {
+            // Each entry carries five minutes of motion, so entries three minutes apart can be up to two minutes late.
+            // One hour keeps the archive near 3.5 MB; the system silently rejected one of about 11 MB.
+            return Timeline(entries: ClockSchedule.dates(from: .now, minutes: 60, every: 3)
+                .map { ClockEntry(date: $0, configuration: configuration, isLive: true) }, policy: .atEnd)
+        }
+        #endif
+        return Timeline(entries: ClockSchedule.dates(from: .now)
+            .map { ClockEntry(date: $0, configuration: configuration) }, policy: .atEnd)
+    }
 }
 
 struct ClockProvider: AppIntentTimelineProvider {
@@ -14,8 +29,7 @@ struct ClockProvider: AppIntentTimelineProvider {
         ClockEntry(date: .now, configuration: configuration)
     }
     func timeline(for configuration: ClockConfiguration, in context: Context) async -> Timeline<ClockEntry> {
-        let entries = ClockSchedule.dates(from: .now).map { ClockEntry(date: $0, configuration: configuration) }
-        return Timeline(entries: entries, policy: .atEnd)
+        ClockEntry.timeline(configuration)
     }
 }
 
@@ -30,12 +44,21 @@ struct ClockWidgetView: View {
     private var scheme: ColorScheme { entry.configuration.appearance.colorScheme ?? systemScheme }
     private var isLandscape: Bool { family == .systemMedium || family == .systemExtraLarge }
 
+    private var driver: ClockHandDriver? {
+        #if os(macOS)
+        entry.isLive ? SystemClockMotion.driver(date: entry.date, timeZone: city.timeZone) : nil
+        #else
+        nil
+        #endif
+    }
+
     var body: some View {
+        let driver = driver
         Group {
             if renderingMode == .fullColor {
-                AnalogClock(date: entry.date, timeZone: city.timeZone)
+                AnalogClock(date: entry.date, timeZone: city.timeZone, showsSeconds: driver != nil, driver: driver)
             } else {
-                VectorClock(date: entry.date, timeZone: city.timeZone)
+                VectorClock(date: entry.date, timeZone: city.timeZone, showsSeconds: driver != nil, driver: driver)
             }
         }
             .padding(4)
@@ -66,7 +89,7 @@ struct MondaineClockWidget: Widget {
             ClockWidgetView(entry: entry)
         }
         .configurationDisplayName("Mondaine 时钟")
-        .description("经典铁路钟表盘。可独立选择全球时区，无 stop2go 或秒针动画。")
+        .description("经典铁路钟表盘。可独立选择全球时区。")
         .contentMarginsDisabled()
         .supportedFamilies(ClockWidgetView.families)
     }
@@ -101,9 +124,7 @@ struct LocalClockProvider: TimelineProvider {
         completion(ClockEntry(date: .now, configuration: ClockConfiguration()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<ClockEntry>) -> Void) {
-        completion(Timeline(entries: ClockSchedule.dates(from: .now).map {
-            ClockEntry(date: $0, configuration: ClockConfiguration())
-        }, policy: .atEnd))
+        completion(ClockEntry.timeline(ClockConfiguration()))
     }
 }
 

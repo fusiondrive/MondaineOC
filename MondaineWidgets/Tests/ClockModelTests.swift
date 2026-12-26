@@ -27,4 +27,36 @@ final class ClockModelTests: XCTestCase {
         XCTAssertEqual(ClockCity.find("invalid"), .local)
         XCTAssertNotNil(TimeZone(identifier: "Europe/Zurich"))
     }
+    func testStop2GoSweepMatchesEveryMinuteOfTheDay() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        for minute in stride(from: 0, to: 1440, by: 7) {
+            let start = Date(timeIntervalSince1970: Double(minute) * 60)
+            for (slot, m) in Stop2Go.slots(at: start, timeZone: zone) {
+                XCTAssertEqual(m % 5, slot)
+                XCTAssertLessThan((m - minute + 1440) % 1440, 5)
+                let phase = Stop2Go.phase(minute: m)
+                for second in [0, 20, 58.4] {
+                    let sinceMidnight = (Double(m) * 60 + second).truncatingRemainder(dividingBy: 86_400)
+                    let angle = sinceMidnight.truncatingRemainder(dividingBy: 58.5) / 58.5 * 360 - phase
+                    XCTAssertEqual(cos((angle - second / 58.5 * 360) * .pi / 180), 1, accuracy: 1e-9)
+                }
+            }
+        }
+    }
+    func testMinuteSlotsCoverTheNextSixMinutesAcrossMidnight() throws {
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let slots = Stop2Go.slots(at: Date(timeIntervalSince1970: 1438 * 60), timeZone: zone, count: Stop2Go.minuteSlotCount)
+        XCTAssertEqual(Set(slots.map(\.minute)), [1438, 1439, 0, 1, 2, 3])
+        XCTAssertTrue(slots.allSatisfy { $0.minute % 6 == $0.slot })
+    }
+    func testStop2GoIsOffWhenTheDayIsNot24Hours() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York")), iso = ISO8601DateFormatter()
+        XCTAssertFalse(Stop2Go.isAvailable(on: try XCTUnwrap(iso.date(from: "2026-11-01T18:00:00Z")), timeZone: zone))
+        XCTAssertTrue(Stop2Go.isAvailable(on: try XCTUnwrap(iso.date(from: "2026-11-02T18:00:00Z")), timeZone: zone))
+    }
+    func testThreeMinuteScheduleStaysInsideTheSlotWindow() {
+        let dates = ClockSchedule.dates(from: Date(timeIntervalSince1970: 59), every: 3)
+        XCTAssertEqual(dates.count, 41)
+        XCTAssertTrue(zip(dates, dates.dropFirst()).allSatisfy { $1.timeIntervalSince($0) <= 180 })
+    }
 }
