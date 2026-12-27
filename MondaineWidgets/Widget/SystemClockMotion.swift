@@ -1,8 +1,7 @@
-#if os(macOS)
 import SwiftUI
 import WidgetKit
 
-// PRIVATE API — widget extension only, macOS only. Nothing here is linked: the modifier is looked up by
+// PRIVATE API — widget extension only, never the host app. Nothing here is linked: the modifier is looked up by
 // name and decoded from its Codable form, so if Apple removes or renames it `driver` returns nil and the
 // widget falls back to the public timeline clock.
 //
@@ -147,4 +146,3 @@ private struct GateWedge: Shape {
         return path
     }
 }
-#endif

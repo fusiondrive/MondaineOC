@@ -13,9 +13,9 @@
 
 ## 走时的明确边界
 
-- **没有 stop2go**。App 前台以 SwiftUI TimelineView 每秒重新按真实时间计算普通秒针；恢复前台不累加计时。
-- **Widget 无秒针**（保留中心红轴及铆钉），时/分针按时间线条目的真实时间计算。一次提供未来 120 分钟的逐分钟条目，最后一条后请求新时间线。
-- WidgetKit 由系统渲染并调度，逐分钟条目是请求，不是精度保证；低电量、后台预算、设备状态可造成显示延迟。没有 Timer 后台保活、私有 clock-hand API 或秒级刷新承诺。它不适合需要秒级精确读时的用途。
+- App 内预览**没有 stop2go**：前台以 SwiftUI TimelineView 每秒重新按真实时间计算普通秒针；恢复前台不累加计时。
+- **Widget 1.1 起为 stop2go**，依赖私有 API，见文末一节。私有 API 不可用时回退：无秒针（保留中心红轴及铆钉），时/分针用未来 120 分钟的逐分钟条目，最后一条后请求新时间线。
+- WidgetKit 由系统渲染并调度，逐分钟条目是请求，不是精度保证；低电量、后台预算、设备状态可造成显示延迟。没有 Timer 后台保活或秒级刷新承诺。它不适合需要秒级精确读时的用途。
 - 本地模式使用设备时区；命名时区使用系统 IANA 数据，支持夏令时。用户更改设备时区后，小组件可能等待系统刷新；选择固定城市可避免旅行时歧义。
 - 外观按系统或手动选择；本轮未移植天文昼夜/天气/定位，不申请位置或网络权限。
 
@@ -56,11 +56,11 @@ AppIcon 比例修正：保留 `SourceAssets/AppIcon-iOS6-original.png`；从旧�
 
 `Widget/` 与 `Shared/` 也被 `../MondaineOC.xcodeproj` 的 `MondaineClockWidget` 扩展直接编译（嵌入 MondaineOC.app，macOS 14+）。改这两处代码时请同时构建两个工程。Mac 桌面在非全彩模式下使用 `VectorClock` 矢量表盘。
 
-### macOS 秒针与 Stop2Go（私有 API）
+### 小组件秒针与 Stop2Go（私有 API）
 
-macOS 小组件的时、分、秒针由系统持续转动，秒针为 58.5 秒扫针 + 十二点停留 1.5 秒。上文「走时的明确边界」中没有秒针、没有私有 API 的说明只适用于 iOS。
+小组件的指针由系统驱动，秒针为 58.5 秒扫针 + 十二点停留 1.5 秒。macOS 已实测；iPhone 真机由作者确认秒针正常走（2026-12-26，1.1 版），iPad 未验证。iOS 27.0 模拟器能接收时间线并画出指针，但主屏幕上连公开的 `Text(style: .timer)` 也不走，所以指针是否会转只能在真机上看。
 
-- 私有部分只在 `Widget/SystemClockMotion.swift`，整个文件用 `#if os(macOS)` 包住，只编译进小组件扩展。运行时按名字查找 `WidgetKit._ClockHandRotationEffect`，不链接私有符号；找不到时回退到原来的逐分钟时间线（无秒针）。**含私有 API，不要用于 App Store 构建。**
+- 私有部分只在 `Widget/SystemClockMotion.swift`，只编译进小组件扩展，不进主 App。运行时按名字查找 `WidgetKit._ClockHandRotationEffect`，不链接私有符号；找不到时回退到原来的逐分钟时间线（无秒针）。**含私有 API，不要用于 App Store 构建。**
 - 已在 macOS 27.4 (26D5036l) 桌面小尺寸小组件实测：约 20 次/秒更新。`DatePublisher`、`ticksPerRotation`、`rotationPeriod` 在归档时会丢失，所以无法指定 30/60 FPS。
 - 桌面非活动时系统会隐藏周期 ≤ 60 秒的指针，因此用两层双倍周期的旋转叠加。
 - 时间线每 3 分钟一条，每条含 5 分钟的动作；归档过大（约 11 MB）会被系统静默拒收，改动后请检查大小。

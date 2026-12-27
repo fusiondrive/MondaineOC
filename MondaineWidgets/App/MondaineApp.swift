@@ -30,7 +30,7 @@ struct ClockHome: View {
                         Text("长按主屏幕空白处，选择编辑 → 添加小组件，搜索 Mondaine。长按已添加的小组件，选择编辑小组件，可独立选择城市与外观。这里的城市仅用于 App 预览。")
                             .font(.body).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("小组件不显示秒针；刷新由 iOS 调度，可能延迟。App 内为普通走时，无 stop2go。")
+                    Text("小组件为 stop2go 走时：秒针 58.5 秒一圈，在 12 点停顿后分针跳一格。App 内预览为普通走时。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }.padding()
             }

@@ -8,14 +8,12 @@ struct ClockEntry: TimelineEntry {
     var isLive = false
 
     static func timeline(_ configuration: ClockConfiguration) -> Timeline<ClockEntry> {
-        #if os(macOS)
         if SystemClockMotion.driver(date: .now, timeZone: .current) != nil {
             // Each entry carries five minutes of motion, so entries three minutes apart can be up to two minutes late.
             // One hour keeps the archive near 3.5 MB; the system silently rejected one of about 11 MB.
             return Timeline(entries: ClockSchedule.dates(from: .now, minutes: 60, every: 3)
                 .map { ClockEntry(date: $0, configuration: configuration, isLive: true) }, policy: .atEnd)
         }
-        #endif
         return Timeline(entries: ClockSchedule.dates(from: .now)
             .map { ClockEntry(date: $0, configuration: configuration) }, policy: .atEnd)
     }
@@ -45,11 +43,7 @@ struct ClockWidgetView: View {
     private var isLandscape: Bool { family == .systemMedium || family == .systemExtraLarge }
 
     private var driver: ClockHandDriver? {
-        #if os(macOS)
         entry.isLive ? SystemClockMotion.driver(date: entry.date, timeZone: city.timeZone) : nil
-        #else
-        nil
-        #endif
     }
 
     var body: some View {

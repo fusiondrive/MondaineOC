@@ -13,6 +13,7 @@
 		4B6DA30EFCCDCA952E73A762 /* ClockModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBDDB9E232F943E4F7836CDC /* ClockModel.swift */; };
 		51E41C5327DA0A3F3E2E40BA /* ClockConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B73EE92C203D920663260B /* ClockConfiguration.swift */; };
 		644D6AE921AE67657715EC18 /* ClockConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B73EE92C203D920663260B /* ClockConfiguration.swift */; };
+		8AFE8EE85C3D7CAAB56B9426 /* SystemClockMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04BE23E6AC66BAB3F2FB6F7B /* SystemClockMotion.swift */; };
 		8B2F1532113EE7DE26550F24 /* AnalogClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957A682D51F6256E4E1B54F8 /* AnalogClock.swift */; };
 		8D9E128DAFA3D32FFC9DDA34 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3756231F1102824BD4E7C1FD /* Assets.xcassets */; };
 		9333005551C0A578C615C9CF /* MondaineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5E0822F28C70EA253C76D7 /* MondaineApp.swift */; };
@@ -54,6 +55,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		04BE23E6AC66BAB3F2FB6F7B /* SystemClockMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemClockMotion.swift; sourceTree = "<group>"; };
 		10B983D46D20D48669E9DAFF /* MondaineClockWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MondaineClockWidget.swift; sourceTree = "<group>"; };
 		136FDDB0A0795270873E0BCE /* MondaineClockWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MondaineClockWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		16E866B70C60BA50D342AB8A /* ClockModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockModelTests.swift; sourceTree = "<group>"; };
@@ -109,6 +111,7 @@
 				F34DBD9D26EC8F69DBA47995 /* Assets.xcassets */,
 				DEF78AC8367947AEB9232878 /* Info.plist */,
 				10B983D46D20D48669E9DAFF /* MondaineClockWidget.swift */,
+				04BE23E6AC66BAB3F2FB6F7B /* SystemClockMotion.swift */,
 			);
 			path = Widget;
 			sourceTree = "<group>";
@@ -279,6 +282,7 @@
 				644D6AE921AE67657715EC18 /* ClockConfiguration.swift in Sources */,
 				00C45B8BF9E5AD851A342078 /* ClockModel.swift in Sources */,
 				33A52FD424D38470336F4B6D /* MondaineClockWidget.swift in Sources */,
+				8AFE8EE85C3D7CAAB56B9426 /* SystemClockMotion.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -350,7 +354,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -369,7 +373,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -417,7 +421,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -430,7 +434,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
