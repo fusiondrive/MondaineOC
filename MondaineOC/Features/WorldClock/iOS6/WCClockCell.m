@@ -4,7 +4,7 @@
 //
 //  顶部时钟条的单个槽位。真实城市（AM/PM + 原版小表盘 WCWorldClockFaceView + 城市名 +
 //  Today/Tomorrow）或 Add 占位（原版 add_clock 灰表盘 + "Add"）。所有尺寸取自 WCWorldClockMetrics。
-//  小表盘用独立的 WCWorldClockFaceView（原版 iOS6 137pt 资源，普通走时），**不使用/不缩放全屏 ClockView**。
+//  小表盘用独立的 WCWorldClockFaceView（原版 iOS6 137pt 资源，stop2go 走时），**不使用/不缩放全屏 ClockView**。
 //
 
 #import "WCClockCell.h"

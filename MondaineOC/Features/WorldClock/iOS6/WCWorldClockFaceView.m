@@ -6,12 +6,13 @@
 //  **单一 dialCenter**：时/分/秒针及各自阴影、红色中心圆全部 position=dialCenter、绕同一轴心旋转；
 //  pivot 只决定针杆在自身图像内相对轴心的前后长度，不改变旋转中心。
 //  秒针末端红点每帧按角度定位到针尖；红色中心圆固定于 dialCenter 最上层，不随秒针位移。
-//  连续走时：每帧按绝对时间(含小数秒)重算角度；**不使用 stop2go**，不缩放全屏 ClockView。
+//  stop2go 走时：每帧按绝对时间(含小数秒)重算角度，时序与全屏 ClockView 相同；不缩放全屏 ClockView。
 //
 
 #import "WCWorldClockFaceView.h"
 #import "WCWorldClockMetrics.h"
 #import "WCCity.h"
+#import "WCTimeService.h"
 #import "WCSolarDayNight.h"
 #import <QuartzCore/QuartzCore.h>
 
@@ -97,7 +98,9 @@
     double local = ts + [self.city.timeZone secondsFromGMTForDate:date];
     double secOfDay = fmod(local, 86400.0); if (secOfDay < 0) secOfDay += 86400.0;
     double s = fmod(secOfDay, 60.0);          // 含小数秒（连续）
-    double m = fmod(secOfDay/60.0, 60.0);
+    // 分针分内静止；秒针停在 12 点期间，从 59.5s 起用 0.25s（ease-in-out）走到下一格。
+    double step = MIN(1.0, MAX(0.0, (s - (60.0 - kWCMinuteLead)) / kWCMinuteStep));
+    double m = floor(fmod(secOfDay/60.0, 60.0)) + step * step * (3.0 - 2.0 * step);
     double h = fmod(secOfDay/3600.0, 12.0);
 
     NSInteger sec = (NSInteger)s;
@@ -116,7 +119,7 @@
         }
     }
 
-    CGFloat hourA = h/12.0*2.0*M_PI, minuteA = m/60.0*2.0*M_PI, secondA = s/60.0*2.0*M_PI;
+    CGFloat hourA = h/12.0*2.0*M_PI, minuteA = m/60.0*2.0*M_PI, secondA = MIN(s/kWCSecondSweep, 1.0)*2.0*M_PI;
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];

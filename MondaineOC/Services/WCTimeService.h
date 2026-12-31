@@ -15,6 +15,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// stop2go 时序，全屏 ClockView 与首页小表盘共用（macOS 小组件的 Stop2Go 数值相同）：
+/// 0–58.5s 秒针走一圈并停在 12 点；59.5s 分针单独走一格，0.25s 走完；两针同停 0.25s；整分秒针再出发。
+static const NSTimeInterval kWCSecondSweep = 58.5;
+static const NSTimeInterval kWCMinuteLead  = 0.5;
+static const NSTimeInterval kWCMinuteStep  = 0.25;
+
 /// 每秒广播一次。object = WCTimeService 单例；
 /// userInfo[WCTimeServiceTickDateKey] = 本次统一的 NSDate。
 extern NSString * const WCTimeServiceTickNotification;

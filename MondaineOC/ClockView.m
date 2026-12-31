@@ -91,7 +91,7 @@
     [super viewDidMoveToWindow];
     if (self.window) {
         self.lastJumpMinute = -1;
-        [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+        [self updateHandsForDate:[NSDate date]];
         [self installSecondSweep];
     }
 }
@@ -127,7 +127,7 @@
 
     // 确保时间源已启动，并立即渲染一次初始状态。
     [WCTimeService sharedService];
-    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    [self updateHandsForDate:[NSDate date]];
     // 为当前上下文城市拉一次天气（节流：已缓存则跳过）。
     [[WCWeatherService sharedService] refreshWeatherForCity:[self effectiveCity]];
 }
@@ -251,7 +251,7 @@
     // 循环回绕时 -2π ≡ 0，视觉无跳变。
     CAKeyframeAnimation *sweep = [CAKeyframeAnimation animationWithKeyPath:@"transform.rotation.z"];
     sweep.values   = @[@(0.0), @(-2.0 * M_PI), @(-2.0 * M_PI)];
-    sweep.keyTimes = @[@(0.0), @(58.5 / 60.0), @(1.0)];
+    sweep.keyTimes = @[@(0.0), @(kWCSecondSweep / 60.0), @(1.0)];
     sweep.timingFunctions = @[[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear],
                               [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear]];
     sweep.calculationMode = kCAAnimationLinear;
@@ -275,7 +275,7 @@
         NSTimeInterval ts = [date timeIntervalSince1970]
             + [[self effectiveCity].timeZone secondsFromGMTForDate:date];
         double secOfMin = fmod(ts, 60.0); if (secOfMin < 0) secOfMin += 60.0;
-        double angle = (secOfMin < 58.5) ? (-2.0 * M_PI * secOfMin / 58.5) : 0.0;   // 与 installSecondSweep 同一时间线
+        double angle = (secOfMin < kWCSecondSweep) ? (-2.0 * M_PI * secOfMin / kWCSecondSweep) : 0.0;   // 与 installSecondSweep 同一时间线
         t = CATransform3DMakeRotation(angle, 0, 0, 1);
     }
     [CATransaction begin];
@@ -288,7 +288,7 @@
 /// 应用重新激活 / 系统唤醒后，渲染服务器媒体时钟可能与真实时间产生相位偏移，重装对齐。
 - (void)appDidBecomeActive:(NSNotification *)note {
     self.lastJumpMinute = -1;   // 强制全量刷新时/分针（可能在后台已跨多小时/分钟）
-    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    [self updateHandsForDate:[NSDate date]];
     [self installSecondSweep];
 }
 
@@ -305,7 +305,7 @@
     [self applyCityAppearance];
     [self updateLayerImages];
     [self updateLocationTextLayerAppearance];
-    [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+    [self updateHandsForDate:[NSDate date]];
     [[WCWeatherService sharedService] refreshWeatherForCity:[self effectiveCity]];
 }
 
@@ -378,7 +378,7 @@
     [self updateLocationTextLayerAppearance];
 
     if (!self.hasPerformedInitialLayout) {
-        [self updateHandsForDate:[WCTimeService sharedService].currentDate];
+        [self updateHandsForDate:[NSDate date]];
         self.hasPerformedInitialLayout = YES;
     }
 }
@@ -725,6 +725,7 @@
 - (void)timeDidTick:(NSNotification *)note {
     NSDate *now = note.userInfo[WCTimeServiceTickDateKey] ?: [NSDate date];
     [self updateHandsForDate:now];
+    [self scheduleMinuteStepAfterDate:now];
 
     // 昼夜翻转才重绘表盘/文字，避免每秒重栅格化。
     WCDayNight dn = [self currentDayNight];
@@ -750,6 +751,18 @@
 
 #pragma mark - Clock logic and animation
 
+/// 心跳只在整秒触发，因此在每分钟最后一拍（:59）预约 59.5s 的走针。
+/// 即使预约丢失，整分那一拍也会由 updateHandsForDate: 补走。
+- (void)scheduleMinuteStepAfterDate:(NSDate *)date {
+    // 时区偏移都是整分钟，分内秒与城市无关。
+    NSTimeInterval delay = 60.0 - kWCMinuteLead - fmod([date timeIntervalSince1970], 60.0);
+    if (delay <= 0.0 || delay > 1.0) return;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf updateHandsForDate:[NSDate date]];
+    });
+}
+
 /**
  * 根据给定绝对时间与「有效城市」的时区计算时/分/秒，并驱动指针。
  * 关键：时/分/秒从传入的绝对时间派生，绝不靠累加。
@@ -763,6 +776,7 @@
     //    分内不再有任何逐秒 CATransaction，秒针扫掠因此不被主线程提交打断（消除偶发卡顿）。
     NSTimeInterval ts = [date timeIntervalSince1970]
         + [[self effectiveCity].timeZone secondsFromGMTForDate:date];
+    ts += kWCMinuteLead + 0.005;   // 时/分针显示的分钟提前 kWCMinuteLead 切换；5ms 容差防止定时器边界误差漏拍
     double secOfDay = fmod(ts, 86400.0); if (secOfDay < 0) secOfDay += 86400.0;
     NSInteger minute = ((NSInteger)(secOfDay / 60.0)) % 60;
 
@@ -793,7 +807,7 @@
     self.lastJumpMinute = minute;
 }
 
-/// 分针在每分钟顶点向前跳一格（0.25s ease-in-out）；分针与其阴影同步。
+/// 分针向前跳一格（0.25s ease-in-out），在秒针停于 12 点期间完成；分针与其阴影同步。
 - (void)animateMinuteJumpForMinute:(NSInteger)minute {
     [self.minuteHandLayer removeAnimationForKey:@"minuteHandJump"];
     [self.minuteShadowLayer removeAnimationForKey:@"minuteHandJump"];
@@ -804,7 +818,7 @@
 
     CABasicAnimation *jump = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
     jump.fromValue = @(-fromAngle);
-    jump.duration = 0.25;
+    jump.duration = kWCMinuteStep;
     jump.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
 
     if (minute == 0) {

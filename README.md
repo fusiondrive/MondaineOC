@@ -40,7 +40,7 @@ MondaineOC is a native macOS clock by **Steve Wang**, an Electrical and Computer
 </p>
 
 ### The movement
-* **Authentic "stop2go":** the second hand sweeps the dial in 58.5 s, pauses at 12, then releases the minute hand, which jumps forward crisply.
+* **Authentic "stop2go":** the second hand sweeps the dial in 58.5 s, and pauses at 12. While it waits, the minute hand jumps forward on its own; then the second hand sets off again on the full minute.
 * **One shared time source** drives every clock on screen, so dials never drift apart.
 
 ### Liquid Glass, with a classic fallback
