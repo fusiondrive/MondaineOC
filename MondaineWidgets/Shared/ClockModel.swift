@@ -45,10 +45,42 @@ enum Stop2Go {
     /// Same for the stepping minute hand; even, because odd and even minutes take turns being visible.
     static let minuteSlotCount = 6
 
-    /// A sweep hand turns by (seconds since local midnight / 58.5). `phase` is the angle to subtract so the
-    /// hand of `minute` starts at twelve.
-    static func phase(minute: Int) -> Double {
-        (Double(minute) * 60).truncatingRemainder(dividingBy: sweep) / sweep * 360
+    /// How long the minute hand takes to glide to the next mark, as in the main app.
+    static let minuteGlide = 0.25
+    /// How long before the full minute the glide starts. On the Mac the minute hand moves alone while the second
+    /// hand still waits at twelve: glide 59.5-59.75 s, both hands at rest for 0.25 s, second hand leaves at 60 s.
+    /// The iPhone widget keeps gliding on the minute.
+    #if os(macOS)
+    static let minuteLead = 0.5
+    #else
+    static let minuteLead = 0.0
+    #endif
+    /// Period of a hand that covers one mark in `minuteGlide` and also gains exactly one mark per minute on whole
+    /// turns, so a single hand starts every glide on the mark it leaves (after subtracting `minuteGlideOffset(lead:)`).
+    static let minuteGlidePeriod = 360 / ((6 / minuteGlide * 60 / 360).rounded() * 6 + 0.1)
+    static func minuteGlideOffset(lead: Double = minuteLead) -> Double { 6 - lead / minuteGlidePeriod * 360 }
+
+    /// A sweep hand turns by (local seconds since a fixed date / 58.5). `phase` is the angle to subtract so the
+    /// hand of `minute` starts at twelve. 58.5 s does not divide a day, so the day matters: it adds 332.3° each
+    /// day and repeats every 13 days. `day` is counted from 2001-01-01; see `phaseDay`.
+    static func phase(minute: Int, day: Int = 0) -> Double {
+        (Double(day % 13) * 86_400 + Double(minute) * 60).truncatingRemainder(dividingBy: sweep) / sweep * 360
+    }
+
+    /// Local day of a slot's minute; minutes before the current one belong to tomorrow.
+    /// Measured on the macOS 27.4 desktop. The iPhone widget keeps the old midnight-based phase (day 0).
+    static func phaseDay(minute: Int, at date: Date, timeZone: TimeZone) -> Int {
+        #if os(macOS)
+        return day(minute: minute, at: date, timeZone: timeZone)
+        #else
+        return 0
+        #endif
+    }
+
+    static func day(minute: Int, at date: Date, timeZone: TimeZone) -> Int {
+        let local = Int(floor(date.timeIntervalSinceReferenceDate)) + timeZone.secondsFromGMT(for: date)
+        let today = Int(floor(Double(local) / 86_400))
+        return minute < (local - today * 86_400) / 60 ? today + 1 : today
     }
 
     /// Minute of the local day shown by each slot (minute % count): the current minute and the ones after it.

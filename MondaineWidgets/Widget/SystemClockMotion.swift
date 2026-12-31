@@ -8,7 +8,8 @@ import WidgetKit
 // Verified on macOS 27.4 (26D5036l) desktop widgets:
 //  - The archive keeps only period / timeZone / anchor / honorIdealizedDate. DatePublisher (fps),
 //    ticksPerRotation and rotationPeriod are dropped, so they cannot be used in a widget.
-//  - Angle = seconds since local midnight / period. The renderer updates it about 20 times a second.
+//  - Angle = local seconds since a fixed date (2001-01-01 fits) / period, not since midnight: a period that
+//    does not divide a day drifts from day to day. The renderer updates it about 20 times a second.
 //  - Hands with a period of 60 s or less are hidden on the inactive desktop.
 enum SystemClockMotion {
     /// nil when the private modifier is unavailable.
@@ -61,7 +62,8 @@ private struct Stop2GoSecondHand: View {
             ZStack {
                 ZStack {
                     ForEach(Stop2Go.slots(at: date, timeZone: timeZone), id: \.slot) { slot, minute in
-                        hand.rotationEffect(.degrees(-Stop2Go.phase(minute: minute)))
+                        let day = Stop2Go.phaseDay(minute: minute, at: date, timeZone: timeZone)
+                        hand.rotationEffect(.degrees(-Stop2Go.phase(minute: minute, day: day)))
                             .systemRotation(period: Stop2Go.sweep, timeZone: timeZone)
                             // Slots open and close inside the hold, while every sweeping hand is hidden.
                             .mask { gate(from: Double(slot) * 60 - 0.25, to: Double(slot) * 60 + 59, period: Double(Stop2Go.slotCount) * 60) }
@@ -82,9 +84,11 @@ private struct Stop2GoSecondHand: View {
     }
 }
 
-/// Minute hand that stands still and moves one mark when the second hand is released.
-/// Each slot is a fixed hand. Odd and even minutes alternate behind a fast gate that sweeps the whole dial in
-/// under 0.1 s on the minute (slower, the hand looks broken in two); slots of the same parity are exchanged by a slow gate while hidden.
+/// Minute hand that stands still and glides one mark, starting `Stop2Go.minuteLead` before the full minute,
+/// when the second hand is released.
+/// At rest each slot is a fixed hand. Slots of the same parity are exchanged by a slow gate while hidden, and the
+/// parities swap in the middle of the glide, when all fixed hands are covered. The glide is one fast hand that is
+/// uncovered only for that moment. Both sides use the same wheel, so exactly one of them is visible at any point.
 private struct SteppingMinuteHand: View {
     let date: Date, timeZone: TimeZone, side: CGFloat
     let hand: AnyView
@@ -93,28 +97,40 @@ private struct SteppingMinuteHand: View {
         if Stop2Go.isAvailable(on: date, timeZone: timeZone) {
             let count = Stop2Go.minuteSlotCount
             let slots = Stop2Go.slots(at: date, timeZone: timeZone, count: count)
+            let start = -Stop2Go.minuteLead, end = start + Stop2Go.minuteGlide, middle = (start + end) / 2
             ZStack {
-                ForEach(0..<2, id: \.self) { parity in
-                    ZStack {
-                        ForEach(slots.filter { $0.slot % 2 == parity }, id: \.slot) { slot, minute in
-                            hand.rotationEffect(.degrees(Double(minute % 60) * 6))
-                                .mask {
-                                    ClockGate(from: Double(slot) * 60 - 30, to: Double(slot) * 60 + 90,
-                                              period: Double(count) * 60, hub: 8, side: side, timeZone: timeZone)
-                                }
+                ZStack {
+                    ForEach(0..<2, id: \.self) { parity in
+                        ZStack {
+                            ForEach(slots.filter { $0.slot % 2 == parity }, id: \.slot) { slot, minute in
+                                hand.rotationEffect(.degrees(Double(minute % 60) * 6))
+                                    .mask {
+                                        gate(from: Double(slot) * 60 - 30, to: Double(slot) * 60 + 90,
+                                             period: Double(count) * 60, hub: 8)
+                                    }
+                            }
+                        }
+                        .frame(width: side, height: side)
+                        .mask {
+                            gate(from: Double(parity) * 60 + middle, to: Double(parity) * 60 + 60 + middle,
+                                 period: 120, hub: 200)
                         }
                     }
-                    .frame(width: side, height: side)
-                    .mask {
-                        ClockGate(from: Double(parity) * 60, to: Double(parity) * 60 + 60,
-                                  period: 120, hub: 200, side: side, timeZone: timeZone)
-                    }
                 }
+                .frame(width: side, height: side)
+                .mask { gate(from: end, to: 60 + start, period: 60, hub: 200) }
+                hand.rotationEffect(.degrees(-Stop2Go.minuteGlideOffset()))
+                    .systemRotation(period: Stop2Go.minuteGlidePeriod, timeZone: timeZone)
+                    .mask { gate(from: start, to: end, period: 60, hub: 200) }
             }
             .frame(width: side, height: side)
         } else {
             hand.systemRotation(period: 3_600, timeZone: timeZone)
         }
+    }
+
+    private func gate(from: Double, to: Double, period: Double, hub: CGFloat) -> some View {
+        ClockGate(from: from, to: to, period: period, hub: hub, side: side, timeZone: timeZone)
     }
 }
 
